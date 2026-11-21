@@ -53,3 +53,4 @@ tests/test_doctor.sh: renamed                     # c7 fallback: the fake claude
 scripts/doclint: renamed                          # a copy pinned by DOCLINT_SHA; one copy in r2
 scripts/readme-render.sh: renamed                 # quotes a relay record's text verbatim
 tests/test_readme.py: renamed                     # the README's reject list of other siblings' ids
+records: out
