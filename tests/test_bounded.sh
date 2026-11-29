@@ -45,8 +45,9 @@ python3 "$BOUNDED" --lock "$work/lock" -- true
 check "a second run after the first takes the lock and runs" 0 "$?"
 
 # ADV10-4: a load refusal exits 2 before the command runs, and says so on its last stderr line.
+# Inside a gate job bounded skips its load rule, so this case drops the job's name too.
 BOUNDED_LOADAVG=1000 BOUNDED_LOAD_MAX=1 BOUNDED_LOAD_POLL=1 \
-  env -u BOUNDED_DEPTH python3 "$BOUNDED" --load 4 -- touch "$work/loaded" 2>"$work/load.err"
+  env -u BOUNDED_DEPTH -u CLAUDE_SESSION_GATE_JOB python3 "$BOUNDED" --load 4 -- touch "$work/loaded" 2>"$work/load.err"
 check "a load refusal exits 2" 2 "$?"
 check "...its last stderr line is the load stop" "bounded: stop: load" "$(last "$work/load.err")"
 check "...and the command does not run" absent "$([ -e "$work/loaded" ] && echo present || echo absent)"
