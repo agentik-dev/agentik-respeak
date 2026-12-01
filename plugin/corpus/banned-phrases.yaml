@@ -588,65 +588,149 @@ categories:
 
   ledger_idiom:
     note: >
-      A bookkeeping register (holding, paying, staying) that reads as AI
-      speak when it stands in for a plain verb: "the push is held until the
-      review", "the turn pays for it", "the call stays with the owner". The
-      owner asked for these on 2026-12-01; no research catalog lists them,
-      so each is an owner preference. They are possibly overused, not
-      wrong, so each flags at density, never per hit.
+      A bookkeeping register (holding, owing, paying, riding, landing) that
+      reads as AI speak when it stands in for a plain verb: "the change is
+      held for the owner", "a second review is owed", "the fix rides the next
+      release". The owner asked for "no longer held", "held by", "held
+      until", "pays for it" and "stays with the" on 2026-12-01. Measured on a
+      private corpus of agent-written project records, the register lives in
+      their kin more than in those five: "lands", "owed", "reads as" and
+      "rides" run 140 to 900 times a human technical baseline, while the five
+      come to about 0.03 per 1000 words. No published catalogue lists the
+      register; its nearest kin are copula avoidance and excess style verbs,
+      so each entry is an owner preference. The plain senses are ordinary
+      English, so each flags at density, never per hit.
+    # Research: research/sources/ledger-idiom.md (method, counts per 1000
+    # words, the candidates rejected). The nearest catalogued kin:
+    #   copula avoidance, https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing (its 3.2);
+    #   excess style verbs, https://arxiv.org/abs/2406.07016 (Kobak et al.).
+    # Also read: https://github.com/sam-paech/antislop-sampler,
+    # https://github.com/sam-paech/slop-forensics, https://arxiv.org/abs/2510.15061
+    # (Antislop); https://www.lsu.edu/hss/english/files/university_writing_files/item51054.pdf
+    # (Sword, "Zombie Nouns"); https://cse.buffalo.edu/~rapaport/575/metaphor.html
+    # (Lakoff and Johnson, TIME IS MONEY); https://arize.com/?p=32495 and
+    # https://arxiv.org/abs/2604.19139 (informal lists of Claude's tics).
+    # Shared exception lists, repeated where used:
+    #   locks:   a lock, mutex or lease that a thread holds.
+    #   runtime: a scheduler's or a runtime's literal holds (a key, a queue,
+    #            a job, a signal, a buffer, a connection, a slot).
+    #   money:   a payment or a debt in money.
     entries:
       - pattern: '\bno longer held\b'
         severity: warn
-        fix: "the plain verb: it is released, free, or dropped"
+        fix: 'the plain verb: "is released" or "is free"'
         tier: density
         provenance: owner-preference
         exceptions:
           - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b'
-        # A lock, mutex or lease that a thread holds is the literal sense.
+          - '\b(keys?|queues?|queued|jobs?|disk|load|signals?|SIG(INT|TERM|KILL|HUP|QUIT|STOP|CONT|CHLD|PIPE|ALRM|USR1|USR2)|memory|heap|buffers?|bytes?|FIFOs?|pipes?|sockets?|connections?|stdout|stdin|descriptors?|registers?|variables?|barriers?|writers?|seats?|slots?)\b'
+        # Literal senses: locks; runtime.
       - pattern: '\bheld by\b'
         severity: warn
-        fix: "belongs to, or waits on: name who owns it or what it waits for"
+        fix: '"is guarded by", "waits on" or "belongs to": name what guards it, what it waits on, or who owns it'
         tier: density
         provenance: owner-preference
         exceptions:
           - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b'
+          - '\b(keys?|queues?|queued|jobs?|disk|load|signals?|SIG(INT|TERM|KILL|HUP|QUIT|STOP|CONT|CHLD|PIPE|ALRM|USR1|USR2)|memory|heap|buffers?|bytes?|FIFOs?|pipes?|sockets?|connections?|stdout|stdin|descriptors?|registers?|variables?|barriers?|writers?|seats?|slots?)\b'
           - '\b(meetings?|conferences?|events?|elections?|ceremon(y|ies)|workshops?|summits?|hearings?|festivals?|auctions?|exhibitions?|referend(um|a))\b'
           - '\b(shares?|stocks?|stakes?|bonds?|assets?|funds?|deposits?|escrow|mortgages?|patents?|titles?|world records?|office|hostages?|prisoners?|custody|captives?)\b'
-        # Literal senses: a lock a thread holds; an event someone holds; an
-        # asset, a title, an office or a person in custody that someone holds.
-      - pattern: '\bheld until\b'
+        # Literal senses: locks; runtime; an event someone holds; an asset,
+        # a title, an office or a person in custody that someone holds.
+      - pattern: '\bheld (until|back)\b'
         severity: warn
-        fix: "waits until"
+        fix: '"waits until" or "is kept back"'
         tier: density
         provenance: owner-preference
         exceptions:
           - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b'
+          - '\b(keys?|queues?|queued|jobs?|disk|load|signals?|SIG(INT|TERM|KILL|HUP|QUIT|STOP|CONT|CHLD|PIPE|ALRM|USR1|USR2)|memory|heap|buffers?|bytes?|FIFOs?|pipes?|sockets?|connections?|stdout|stdin|descriptors?|registers?|variables?|barriers?|writers?|seats?|slots?)\b'
           - '\b(custody|trial|bail|arrest(ed)?|jail|prison|detain(ed)?|suspects?|escrow|deposits?|closing|funds?)\b'
           - '\b(buttons?|keys?|press(ed)?|pedals?|triggers?)\b'
-        # Literal senses: a lock held until release; a person held until
-        # trial; money in escrow; a button or key held down until a signal.
-      - pattern: '\bpays? for (it|itself|them)\b'
+          - '\b(tears|breath)\b'
+        # Literal senses: locks; runtime; a person held until trial, money
+        # in escrow; a button or key held down; tears or a breath held back.
+      - pattern: '\bheld for\b'
         severity: warn
-        fix: "costs, or is worth it: say what it costs and what it buys"
+        fix: '"waits for"'
         tier: density
         provenance: owner-preference
         exceptions:
-          - '[$€£¥]|\b(money|cash|cards?|credit|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|tickets?|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|customers?|buyers?|employers?|refunds?)\b'
-        # A payment in money is the literal sense.
-      - pattern: '\bpaid (for )?every (turn|call|session)\b'
+          - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b'
+          - '\b(keys?|queues?|queued|jobs?|disk|load|signals?|SIG(INT|TERM|KILL|HUP|QUIT|STOP|CONT|CHLD|PIPE|ALRM|USR1|USR2)|memory|heap|buffers?|bytes?|FIFOs?|pipes?|sockets?|connections?|stdout|stdin|descriptors?|registers?|variables?|barriers?|writers?|seats?|slots?)\b'
+          - '\b(custody|trial|bail|arrest(ed)?|jail|prison|detain(ed)?|suspects?|escrow|deposits?|closing|funds?)\b'
+          - '\b(meetings?|conferences?|events?|elections?|ceremon(y|ies)|workshops?|summits?|hearings?|festivals?|auctions?|exhibitions?|referend(um|a))\b'
+          - '\bheld for (questioning|ransom)\b'
+          - '\b(same|this|that|it|which|what|also) held for\b'
+        # Literal senses: locks; runtime; custody; an event held for days;
+        # a person held for questioning or ransom; "the same held for", the
+        # sense of "was true for".
+      - pattern: '\bheld to\b'
         severity: warn
-        fix: "costs every turn: say what it costs"
+        fix: '"must meet" or "is checked against"'
         tier: density
         provenance: owner-preference
         exceptions:
-          - '[$€£¥]|\b(money|cash|dollars?|cents?|euros?|pounds?|salar(y|ies)|wages?|fees?|rates?|hourly|invoices?|billed|billing|tutors?|therapists?|coach(es)?)\b'
-        # A person paid in money per session is the literal sense.
-      - pattern: '\bstays? with the\b'
+          - '\bheld to (ransom|account|a draw)\b'
+        # Literal senses: held to ransom, to account, to a draw.
+      - pattern: '\b(pays|paid)\b'
         severity: warn
-        fix: "belongs to, or keeps: name who keeps it"
+        fix: '"costs": say what it costs'
         tier: density
         provenance: owner-preference
         exceptions:
-          - '\bstay(s|ed|ing)? with the (kids|children|family|baby|babies|patients?|group|host|hosts|dogs?|horses?|herd|flock|tour|car|vehicle|boat|ship|grandparents|parents|elderly|sick|wounded)\b'
-        # A person who stays with someone, or keeps up with a group or a
-        # vehicle, is the literal sense; any other subject flags.
+          - '[$€£¥]|\b(money|cash|cards?|credit|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|tickets?|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|customers?|buyers?|employers?|refunds?|loans?|debts?|interest|banks?|taxpayers?)\b'
+          - '\bpa(ys|id)( \w+)? attention\b'
+          - '\bpa(ys|id) off\b'
+          - '\b(get|gets|got|getting) paid\b'
+        # Literal senses: money; paying attention; an effort that pays off;
+        # a person who gets paid. The base form "pay" stays out: it brings
+        # in "pay attention" and "pay the overhead" in human prose.
+      - pattern: '\bstay(s|ed)? with (the|its|their|whoever)\b'
+        severity: warn
+        fix: '"belongs to" or "is decided by": name who decides'
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\bstay(s|ed|ing)? with (the|its|their) (kids|children|family|baby|babies|patients?|group|host|hosts|dogs?|horses?|herd|flock|tour|car|vehicle|boat|ship|grandparents|parents|elderly|sick|wounded)\b'
+          - '\b(text|characters?|markers?|overlays?)\b'
+        # Literal senses: a person who stays with someone, or keeps up with
+        # a group or a vehicle; an editor's marker or overlay that stays
+        # with its text. Any other subject flags.
+      - pattern: '\b(owes?|owed)\b'
+        severity: warn
+        fix: '"is still to do", "needs" or "is due"'
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '[$€£¥]|\b(money|cash|cards?|credit|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|tickets?|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|customers?|buyers?|employers?|refunds?|loans?|debts?|interest|banks?|taxpayers?)\b'
+        # Literal sense: money owed.
+      - pattern: '\b(rides?|riding|rode)\b'
+        severity: warn
+        fix: '"goes with", "ships in" or "is fixed in"'
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\b(bikes?|bicycles?|horses?|ponies|cars?|bus(es)?|trains?|taxis?|cabs?|elevators?|lifts?|subway|tram|boats?|waves?|roller ?coasters?|passengers?|shotgun)\b'
+        # Literal sense: a ride on a vehicle, an animal or a wave.
+      - pattern: '\b(lands|landed)\b'
+        severity: warn
+        fix: '"merges", "is merged" or "arrives"'
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\b(planes?|aircraft|flights?|jets?|pilots?|airports?|runways?|helicopters?|drones?|spacecraft|landers?)\b'
+          - '\blanded (a|an|the) (job|role|client|contract|deal|interview|punch|blow)\b'
+        # Literal senses: an aircraft that lands; a person who lands a job
+        # or a blow. "lands" for a merged change is a software term of art,
+        # so it flags at density only, never per hit; a project that uses it
+        # on purpose allows it through `gate.allow`. The noun "landing"
+        # stays out.
+      - pattern: '\breads as\b'
+        severity: warn
+        fix: '"counts as", "is taken as" or "shows as"'
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\breads as follows\b'
+        # Literal sense: "the clause reads as follows".
