@@ -665,7 +665,7 @@ categories:
           - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?|keys?|queues?|jobs?|disk|load|signals?|SIG(INT|TERM|KILL|HUP|QUIT|STOP|CONT|CHLD|PIPE|ALRM|USR1|USR2)|memory|heap|buffers?|bytes?|FIFOs?|pipes?|sockets?|connections?|descriptors?|registers?|variables?|barriers?|writers?|seats?|slots?) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?(still |no longer |now )?held\b'
           - '\b(suspects?|prisoners?|hostages?|captives?|detainees?|deposits?|funds?|escrow) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?held\b'
           - '\bheld (until|for|in|without) (\w+ ){0,2}(trial|bail|arrest|sentencing|closing|custody|jail|prison|questioning|ransom)\b'
-          - '\b(meetings?|conferences?|events?|elections?|ceremon(y|ies)|workshops?|summits?|hearings?|festivals?|auctions?|exhibitions?|referend(um|a)|votes?|ballots?|polls?|match(es)?|concerts?|rall(y|ies)|inquir(y|ies)) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?held\b'
+          - '\b(meetings?|conferences?|events?|elections?|ceremon(y|ies)|workshops?|summits?|hearings?|festivals?|auctions?|exhibitions?|referend(um|a)|votes?|ballots?|match(es)?|concerts?|rall(y|ies)|inquir(y|ies)) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?held\b'
           - '\b(same|this|that|it|which|what|also) held for\b'
         # Literal senses, named as the subject or the object: a lock or a
         # runtime's hold; a person held for questioning or ransom; an event
@@ -677,7 +677,7 @@ categories:
         provenance: owner-preference
         exceptions:
           - '\bheld to (ransom|account|a draw)\b'
-          - '\b(meetings?|conferences?|events?|elections?|ceremon(y|ies)|workshops?|summits?|hearings?|festivals?|auctions?|exhibitions?|referend(um|a)|votes?|ballots?|polls?|match(es)?|concerts?|rall(y|ies)|inquir(y|ies)) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?held\b'
+          - '\b(meetings?|conferences?|events?|elections?|ceremon(y|ies)|workshops?|summits?|hearings?|festivals?|auctions?|exhibitions?|referend(um|a)|votes?|ballots?|polls?|match(es)?|concerts?|rall(y|ies)|inquir(y|ies)) (is |are |was |were )?held to (decide|discuss|honour|honor|settle|raise|mark|elect|choose|select|debate|consider)\b'
           - '\bheld to (a |the )?(minimum|maximum|within)\b'
           - '\bheld to (the |a |its |his |her |their )?(wall|floor|ground|door|window|ceiling|chest|ear|light|lips|mouth|flame)\b'
           - '\bheld to (under |below |about |around |at most |no more than )?[0-9]'
@@ -691,9 +691,9 @@ categories:
         tier: density
         provenance: owner-preference
         exceptions:
-          - '\bpa(ys|id) (for |back |off |down |out )?(the |a |an |his |her |their |our |my |your |its )?(\w+ )?(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|drivers?|staff|workers?|employees?|vendors?|sellers?|suppliers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?)\b'
+          - '\bpa(ys|id) (for |back |off |down |out )?(the |a |an |his |her |their |our |my |your |its )?(\w+ )?(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|employees?|sellers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?)\b'
           - '\bpa(ys|id) (for )?[$€£¥][0-9]'
-          - '\b(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|drivers?|staff|workers?|employees?|vendors?|sellers?|suppliers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?(gets? |got )?paid\b'
+          - '\b(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|employees?|sellers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?(gets? |got )?paid\b'
           - '\bpa(ys|id)( \w+)? attention\b'
           - '\bpa(ys|id) off\b'
           - '\b(get|gets|got|getting) paid\b'
@@ -719,8 +719,8 @@ categories:
         tier: density
         provenance: owner-preference
         exceptions:
-          - '\b(owes|owed) (\w+ ){0,2}(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|drivers?|staff|workers?|employees?|vendors?|sellers?|suppliers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?)\b'
-          - '\b(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|drivers?|staff|workers?|employees?|vendors?|sellers?|suppliers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?owed\b'
+          - '\b(owes|owed) (\w+ ){0,2}(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|employees?|sellers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?)\b'
+          - '\b(money|cash|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|refunds?|loans?|debts?|mortgages?|taxpayers?|banks?|plumbers?|landlords?|contractors?|employees?|sellers?|doctors?|lawyers?|nann(y|ies)|tutors?|waiters?|cashiers?|creditors?|customers?|buyers?|employers?) (is |are |was |were |be |been |being |has been |have been |had been |will be |to be |stays |remains )?owed\b'
         # Literal sense: money or a creditor as the object or the subject
         # ("owes the bank money", "the landlord is owed rent"). The base
         # form "owe" stays out, as "pay" does: "owe you an apology" is
