@@ -753,6 +753,33 @@ class TestSuggestSeverity(unittest.TestCase):
         without, with_sg = cost(alone), cost(shipped)
         self.assertLessEqual(with_sg, 1.5 * without, (with_sg, without))
 
+    def test_a_block_with_no_sentence_mark_is_linear(self):
+        """Review 4 F1: a 1 MB Markdown table, one block with no .!? and a
+        suggest hit on one row in 40, measures in at most 1.5 times main's
+        time: each hit's window and exception search are bounded around the
+        hit, not the whole block (children's CPU, as above)."""
+        import resource, shutil
+        shipped = os.path.join(HERE, "..", "plugin", "corpus", "banned-phrases.yaml")
+        alone = os.path.join(self.bare, "shipped.yaml")
+        shutil.copyfile(shipped, alone)
+        rows = ["| item | cost | note |", "|---|---|---|"]
+        size = 0
+        while size < 1024 * 1024:
+            i = len(rows)
+            note = "the session pays for the window" if i % 40 == 0 else "a plain row of the table"
+            rows.append(f"| item {i} | {i % 97} KB | {note} |")
+            size += len(rows[-1]) + 1
+        p = self.doc("# Costs\n\n" + "\n".join(rows) + "\n")
+        def cost(corpus):
+            t = resource.getrusage(resource.RUSAGE_CHILDREN)
+            r = run_measure([p, "--corpus", corpus, "--json"])
+            u = resource.getrusage(resource.RUSAGE_CHILDREN)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (u.ru_utime + u.ru_stime) - (t.ru_utime + t.ru_stime), json.loads(r.stdout)[0]
+        (without, _), (with_sg, res) = cost(alone), cost(shipped)
+        self.assertGreater(res["suggest_hits"], 500)
+        self.assertLessEqual(with_sg, 1.5 * without, (with_sg, without))
+
     def test_an_empty_or_comment_only_sibling_means_no_suggestions(self):
         """Review 3 O3: blanking suggestions.yaml turns suggestions off; it is
         not a setup error."""

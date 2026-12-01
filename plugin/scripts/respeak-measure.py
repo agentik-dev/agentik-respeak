@@ -204,6 +204,16 @@ def sentence_bounds(text: str, start: int, end: int, bounds=None):
 
 SUGGEST_SENTENCE_MAX = 120
 SUGGEST_LIST_MAX = 12
+SUGGEST_WINDOW = 240   # a suggest hit's context: at most this many characters each side
+
+
+def suggest_bounds(text: str, start: int, end: int, bounds=None):
+    """A suggest hit's sentence, at most SUGGEST_WINDOW characters each side
+    of the hit: a block with no .!? (a table, a long list) is otherwise one
+    "sentence", and each hit would scan all of it (review 4 F1). The window
+    is wider than any trimmed sentence or exception match needs."""
+    a, b = (bounds or Bounds(text)).sentence(start, end)
+    return max(a, start - SUGGEST_WINDOW), min(b, end + SUGGEST_WINDOW)
 
 
 def hit_sentence(text: str, start: int, end: int, bounds=None) -> str:
@@ -211,7 +221,7 @@ def hit_sentence(text: str, start: int, end: int, bounds=None) -> str:
     blank line, whitespace collapsed, at most SUGGEST_SENTENCE_MAX characters
     (trimmed around the hit's own offset, with "..." where cut)."""
     bounds = bounds or Bounds(text)
-    a, b = bounds.sentence(start, end)
+    a, b = suggest_bounds(text, start, end, bounds)
     pa, pb = bounds.paragraph(start, end)
     a, b = max(a, pa), min(b, pb)
     s = " ".join(text[a:b].split())
@@ -333,11 +343,14 @@ def excused(e, exc_res, text, m, bounds=None):
     """Whether one of the entry's exceptions excuses the hit `m`. warn and
     error entries keep the sentence rule: an exception anywhere in the hit's
     sentence excuses it. A suggest entry's exception excuses the hit only
-    where its own match overlaps the hit's span (design/41 §2 item 6)."""
-    a, b = sentence_bounds(text, m.start(), m.end(), bounds)
-    window = text[a:b]
+    where its own match overlaps the hit's span (design/41 §2 item 6), so it
+    searches only the hit's bounded window (suggest_bounds)."""
     if e.get("severity") != "suggest":
+        a, b = sentence_bounds(text, m.start(), m.end(), bounds)
+        window = text[a:b]
         return any(r.search(window) for r in exc_res)
+    a, b = suggest_bounds(text, m.start(), m.end(), bounds)
+    window = text[a:b]
     for r in exc_res:
         for x in r.finditer(window):
             if a + x.start() < m.end() and a + x.end() > m.start():

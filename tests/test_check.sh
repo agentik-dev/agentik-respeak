@@ -321,4 +321,18 @@ if [ "$out" = "$want" ]; then pass=$((pass + 1)); echo "ok   - a passing file wi
 else fail=$((fail + 1)); echo "FAIL - a passing file with a dropped key prints its suggest list alone (got: $out)"; fi
 rm -f "$sg/docs/.respeak.yaml"
 
+# Review 4 F1: a 150 KB table, a block with no sentence mark and a suggest hit
+# on every row, passes with the shipped corpus inside the gate's deadline, as
+# at main (each hit's window is bounded, not the whole block). Main and the fix
+# measure it in about 1 s; the deadline is cut to 5 s so the unbounded search
+# (about 13 s here) misses it on any machine.
+tb="$work/table"; mkdir -p "$tb/.claude/respeak" "$tb/docs"
+printf 'version: 3\ngate: {enabled: true, include: ["**/*.md"], fail_on: error}\n' > "$tb/.claude/respeak/config.yaml"
+awk 'BEGIN { print "# Costs\n\n| item | cost | note |\n|---|---|---|"; n = 40
+  for (i = 0; n < 150 * 1024; i++) { r = sprintf("| item %d | %d KB | the session pays for the window |", i, i % 97); print r; n += length(r) + 1 } }' > "$tb/docs/costs.md"
+git -C "$tb" init -q && git -C "$tb" add docs .claude && git -C "$tb" -c user.email=t@example.com -c user.name=t commit -q -m init
+out="$(cd "$tb" && RESPEAK_GATE_DEADLINE=5 bash "$CHECK" 2>&1)"; rc=$?
+check "a 150 KB table with a hit on every row passes (exit 0)" 0 "$rc"
+check_out "...with a verdict, inside the deadline" 'respeak-check: 1 passed, 0 skipped, 0 blocked, 0 errors' "$out"
+
 echo; echo "$pass passed, $fail failed"; [ "$fail" -eq 0 ]
