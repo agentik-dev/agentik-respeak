@@ -2,12 +2,15 @@
 
 Versions follow `.claude-plugin/plugin.json`. Dates are commit dates.
 
-## 0.13.5 (2026-12-01)
+## 0.14.0 (2026-12-01)
 
-- A new `ledger_idiom` category in `banned-phrases.yaml` flags eleven patterns of a bookkeeping register as possibly overused: `no longer held`, `held by`, `held until` or `held back`, `held for`, `held to`, `pays` or `paid`, `stays with`, `owes` or `owed`, `rides`, `lands` or `landed`, and `reads as`. Each counts against the density budget, never per hit, and its fix names the plain verb, such as "waits until", "costs" or "is merged".
-- Their literal senses pass: a lock that a thread holds, a meeting a council holds, a payment to a person or in money, a person who stays with the children, a plane that lands. Each exception names the phrase it excuses, the subject or the object, so a word such as "key", "ticket" or "flight" elsewhere in a sentence does not excuse the idiom.
-- `owes` and `rides` leave out the base forms "owe" and "ride", as `pays` leaves out "pay", so "a ride home" passes.
-- `research/sources/ledger-idiom.md` gives the measurement behind the list and the candidates left out.
+- A third severity, `suggest`, beside `error` and `warn`. A suggest hit is a question for the narrator, never a ban: can a plain verb say this without losing the meaning, the subject or the precision? The narrator rewords only when all three survive, and keeps the word when unsure.
+- The new `corpus/suggestions.yaml` holds the suggest entries. `respeak-measure.py` loads it next to the corpus it is given, with no flag. A suggest entry with `tier: density`, or any other severity in that file, is a setup error (exit 2).
+- The scanner lists each suggest hit with its sentence after the density line, at most 12, then `and N more`. JSON gains `suggest_hits` and `detail.suggest`. A suggestion never counts: not for `--fail-on`, a budget, density or `--baseline`.
+- `respeak-check.sh` prints a file's candidates under its line, and none under `--quiet`. Its summary adds `N suggestions in M files`. Exit codes do not change.
+- The retry in `respeak-render.sh` sends back the report without the suggest block, and asks to clear error-severity hits alone.
+- The first entries, `ledger_idiom`, name a bookkeeping register in agent prose: `held by` and its kin, `pays`, `owes`, `rides`, `lands`, `stays with`, `reads as` and `carries`. An exception made of the hit's own words, such as `paid off` or `reads as follows`, excuses only the hit it overlaps. `research/sources/ledger-idiom.md` gives the measurement.
+- Each narrator call reads about 48 KB of corpus, 3 KB more than before.
 
 ## 0.13.4 (2026-11-19)
 
