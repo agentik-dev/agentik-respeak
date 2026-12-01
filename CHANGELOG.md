@@ -5,7 +5,8 @@ Versions follow `.claude-plugin/plugin.json`. Dates are commit dates.
 ## 0.13.5 (2026-12-01)
 
 - A new `ledger_idiom` category in `banned-phrases.yaml` flags eleven patterns of a bookkeeping register as possibly overused: `no longer held`, `held by`, `held until` or `held back`, `held for`, `held to`, `pays` or `paid`, `stays with`, `owes` or `owed`, `rides`, `lands` or `landed`, and `reads as`. Each counts against the density budget, never per hit, and its fix names the plain verb, such as "waits until", "costs" or "is merged".
-- Their literal senses pass: a lock that a thread holds, a meeting a council holds, a payment in money, a person who stays with the children, a plane that lands.
+- Their literal senses pass: a lock that a thread holds, a meeting a council holds, a payment to a person or in money, a person who stays with the children, a plane that lands. Each exception names the phrase it excuses, the subject or the object, so a word such as "key", "ticket" or "flight" elsewhere in a sentence does not excuse the idiom.
+- `owes` and `rides` leave out the base forms "owe" and "ride", as `pays` leaves out "pay", so "a ride home" passes.
 - `research/sources/ledger-idiom.md` gives the measurement behind the list and the candidates left out.
 
 ## 0.13.4 (2026-11-19)
