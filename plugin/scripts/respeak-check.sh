@@ -126,19 +126,6 @@ git_failure() {
 }
 tmp="$(mktemp 2>/dev/null)" || { echo "respeak-check: mktemp failed" >&2; exit 2; }; trap 'rm -f "$tmp" "$tmp.before" "$tmp.cfg"' EXIT
 passed=0; skipped=0; blocked=0; errors=0; missing=0; verified=0; vfailed=0
-suggestions=0; suggest_files=0
-
-# measure's suggest block (design/41): its `suggest: N candidates` line and
-# the indented candidates under it. suggest_block keeps it, no_suggest_block
-# drops it; suggest_count adds a report's candidates to the summary's count.
-suggest_block() { awk '/^suggest: [0-9]/ {f = 1; print; next} f && /^  / {print; next} {f = 0}'; }
-no_suggest_block() { awk '/^ *suggest: [0-9]/ {f = 1; next} f && /^  / {next} {f = 0; print}'; }
-suggest_count() {
-  local n
-  n="$(sed -n 's/^ *suggest: \([0-9][0-9]*\) candidate.*/\1/p' "$1" | head -1)"
-  [ -n "$n" ] || return 0
-  suggestions=$((suggestions + n)); suggest_files=$((suggest_files + 1))
-}
 
 # The committed verdict for one file, its report on stdout. Exit 0 = passed
 # or not Markdown; 2 = blocked; 3 = no verdict; 4 = skipped, not applicable.
@@ -206,6 +193,21 @@ verify_one() {
   fi
 }
 
+suggestions=0; suggest_files=0
+
+# measure's suggest block (design/41, defined below gate_one so its
+# lines keep their numbers in a shell error): its `suggest: N candidates` line and
+# the indented candidates under it. suggest_block keeps it, no_suggest_block
+# drops it; suggest_count adds a report's candidates to the summary's count.
+suggest_block() { awk '/^suggest: [0-9]/ {f = 1; print; next} f && /^  / {print; next} {f = 0}'; }
+no_suggest_block() { awk '/^ *suggest: [0-9]/ {f = 1; next} f && /^  / {next} {f = 0; print}'; }
+suggest_count() {
+  local n
+  n="$(sed -n 's/^ *suggest: \([0-9][0-9]*\) candidate.*/\1/p' "$1" | head -1)"
+  [ -n "$n" ] || return 0
+  suggestions=$((suggestions + n)); suggest_files=$((suggest_files + 1))
+}
+
 for f in "${files[@]}"; do
   [ -f "$f" ] || { missing=$((missing + 1)); say "missing  $f"; continue; }
   gate_one "$f" >"$tmp" 2>&1; rc=$?
@@ -222,7 +224,9 @@ for f in "${files[@]}"; do
     errors=$((errors + 1)); echo "ERROR    $f"; sed 's/^/         /' "$tmp"
   else
     passed=$((passed + 1)); say "pass     $f"; suggest_count "$tmp"
-    [ "$quiet" -eq 1 ] || sed 's/^/         /' "$tmp"
+    # A pass prints its suggest list alone, never gate_one's other lines (the
+    # resolver's dropped keys), so its output is the one it had before (review 3 F2).
+    [ "$quiet" -eq 1 ] || suggest_block < "$tmp" | sed 's/^/         /'
   fi
   [ -n "$ref" ] && verify_one "$f"
 done

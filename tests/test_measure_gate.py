@@ -706,3 +706,61 @@ class TestSuggestSeverity(unittest.TestCase):
         p = self.doc("This design is load-bearing; the fix is held for the owner.\n")
         j = json.loads(run_measure([p, "--corpus", self.corpus, "--json"]).stdout)[0]
         self.assertEqual((j["error_hits"], j["suggest_hits"]), (1, 1))
+
+    def test_a_suggest_twin_never_moves_a_warn_baseline(self):
+        """Review 3 F1: a suggest entry with a warn entry's category and rule
+        keeps its own count, so the warn hits' baseline is the warn count."""
+        for name, text in (("banned-phrases.yaml", "warn"), ("suggestions.yaml", "suggest")):
+            with open(os.path.join(self.dir, name), "w") as f:
+                f.write("version: 1\ncategories:\n  house:\n    entries:\n"
+                        "      - pattern: '\\bparked\\b'\n        severity: %s\n"
+                        "        fix: '\"waits\"'\n        provenance: owner-preference\n"
+                        "        exceptions:\n          - '\\bcar\\b'\n" % text)
+        base = self.doc("The fix is parked by the car, then parked again.\n")
+        p = self.doc("The fix is parked. The fix is parked.\n")
+        r = run_measure([p, "--corpus", self.corpus, "--baseline", base, "--fail-on", "warn"])
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertIn("[new 2, pre-existing 0]", r.stdout)
+
+    def test_each_hit_shows_its_own_context(self):
+        """Review 3 F4: two hits of one text in a long sentence each show the
+        words around their own offset."""
+        text = ("The first hotfix is held for the release manager, and after a long list of "
+                "unrelated steps that fill the middle of this sentence well past its limit, "
+                "the second patch is held for the security lead.\n")
+        hits = [x for h in self.suggest(text) for x in h["hits"]]
+        self.assertEqual(len(hits), 2)
+        self.assertIn("The first hotfix is held for", hits[0]["sentence"])
+        self.assertIn("is held for the security lead", hits[1]["sentence"])
+        self.assertLessEqual(max(len(x["sentence"]) for x in hits), 120)
+
+    def test_the_sentence_lookup_is_linear_in_the_paragraph(self):
+        """Review 3 F3: the review's 625 KB paragraph, dense with hits, measures
+        in at most 1.5 times main's time: the shipped corpus with its sibling
+        against the same corpus alone (the children's CPU time, so a loaded
+        machine slows both alike)."""
+        import resource, shutil
+        shipped = os.path.join(HERE, "..", "plugin", "corpus", "banned-phrases.yaml")
+        alone = os.path.join(self.bare, "shipped.yaml")
+        shutil.copyfile(shipped, alone)
+        p = self.doc("The session pays for it. " * 25000 + "\n")
+        def cost(corpus):
+            t = resource.getrusage(resource.RUSAGE_CHILDREN)
+            r = run_measure([p, "--corpus", corpus])
+            u = resource.getrusage(resource.RUSAGE_CHILDREN)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            return (u.ru_utime + u.ru_stime) - (t.ru_utime + t.ru_stime)
+        without, with_sg = cost(alone), cost(shipped)
+        self.assertLessEqual(with_sg, 1.5 * without, (with_sg, without))
+
+    def test_an_empty_or_comment_only_sibling_means_no_suggestions(self):
+        """Review 3 O3: blanking suggestions.yaml turns suggestions off; it is
+        not a setup error."""
+        for body in ("", "# no suggestions here\n"):
+            with self.subTest(body=body):
+                with open(os.path.join(self.dir, "suggestions.yaml"), "w") as f:
+                    f.write(body)
+                p = self.doc("The hotfix is held for the release manager.\n")
+                r = run_measure([p, "--corpus", self.corpus, "--json"])
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                self.assertEqual(json.loads(r.stdout)[0]["suggest_hits"], 0)

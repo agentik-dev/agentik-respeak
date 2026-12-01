@@ -60,7 +60,8 @@ still flags the project-banned metaphor.
 ban: can a plain verb say this without losing the meaning, the subject or
 the precision? Shipped suggest entries live in `suggestions.yaml`, the
 sibling of the corpus given (`X/banned-phrases.yaml` brings
-`X/suggestions.yaml` when it exists), which holds suggest entries alone. A
+`X/suggestions.yaml` when it exists), which holds suggest entries alone;
+an empty or comment-only one means no suggestions. A
 suggest hit is listed after the density line with its sentence (at most 12,
 then `and N more`; JSON `suggest_hits` and `detail.suggest`) and is never
 counted: not by --fail-on, a budget, density or the baseline. A suggest
@@ -75,6 +76,7 @@ and its exceptions without re.I, so a rule can flag the placeholder name
 without it.
 """
 import argparse
+import bisect
 import json
 import os
 import re
@@ -164,32 +166,61 @@ def sentences(text: str):
                 yield s
 
 
-def sentence_bounds(text: str, start: int, end: int):
+class Bounds:
+    """A text's sentence marks (.!?) and blank lines, found in one pass, so
+    each hit's bounds are a lookup by its offset (two bisects), not a search
+    back through its paragraph: a long paragraph dense with hits stays linear
+    (review 3 F3)."""
+
+    def __init__(self, text: str):
+        self.n = len(text)
+        self.marks = [m.start() for m in re.finditer(r"[.!?]", text)]
+        self.blanks = [m.start() for m in re.finditer(r"(?=\n\n)", text)]
+
+    def sentence(self, start: int, end: int):
+        """sentence_window's slice: after the last mark before `start`, through
+        the first mark at or after `end` (else the text's end)."""
+        i = bisect.bisect_left(self.marks, start)
+        left = self.marks[i - 1] if i else -1
+        j = bisect.bisect_left(self.marks, end)
+        right = self.marks[j] if j < len(self.marks) else self.n - 1
+        return left + 1, right + 1
+
+    def paragraph(self, start: int, end: int):
+        """The blank lines around a hit: after the last one ending by `start`,
+        up to the first one at or after `end`."""
+        i = bisect.bisect_right(self.blanks, start - 2)
+        left = self.blanks[i - 1] + 2 if i else 0
+        j = bisect.bisect_left(self.blanks, end)
+        right = self.blanks[j] if j < len(self.blanks) else self.n
+        return left, right
+
+
+def sentence_bounds(text: str, start: int, end: int, bounds=None):
     """The (left, right) slice of sentence_window, for a caller that needs
     the offsets (a suggest entry's exception tests its span against them)."""
-    left = max((text.rfind(c, 0, start) for c in ".!?"), default=-1)
-    right_candidates = [i for i in (text.find(c, end) for c in ".!?") if i != -1]
-    right = min(right_candidates) if right_candidates else len(text) - 1
-    return left + 1, right + 1
+    return (bounds or Bounds(text)).sentence(start, end)
 
 
 SUGGEST_SENTENCE_MAX = 120
 SUGGEST_LIST_MAX = 12
 
 
-def hit_sentence(text: str, start: int, end: int) -> str:
+def hit_sentence(text: str, start: int, end: int, bounds=None) -> str:
     """The sentence a suggest hit stands in, for a reader: bounded by .!? or a
     blank line, whitespace collapsed, at most SUGGEST_SENTENCE_MAX characters
-    (trimmed around the hit, with "..." where cut)."""
-    a, b = sentence_bounds(text, start, end)
-    para_l = text.rfind("\n\n", 0, start)
-    para_r = text.find("\n\n", end)
-    a = max(a, para_l + 2 if para_l != -1 else 0)
-    b = min(b, para_r if para_r != -1 else len(text))
+    (trimmed around the hit's own offset, with "..." where cut)."""
+    bounds = bounds or Bounds(text)
+    a, b = bounds.sentence(start, end)
+    pa, pb = bounds.paragraph(start, end)
+    a, b = max(a, pa), min(b, pb)
     s = " ".join(text[a:b].split())
     if len(s) <= SUGGEST_SENTENCE_MAX:
         return s
-    k = max(0, s.lower().find(" ".join(text[start:end].split()).lower()))
+    before = text[a:start]
+    k = len(" ".join(before.split()))
+    if k and before[-1].isspace():
+        k += 1                               # the space the join keeps before the hit
     room = SUGGEST_SENTENCE_MAX - 6
     lo = max(0, min(k - 40, len(s) - room))
     return ("..." if lo else "") + s[lo:lo + room] + ("..." if lo + room < len(s) else "")
@@ -286,6 +317,8 @@ def load_corpus(path):
     if os.path.abspath(path) == sibling or not os.path.exists(sibling):
         return corpus
     extra = load_yaml(sibling)
+    if not extra:
+        return corpus                        # an empty or comment-only file: no suggestions
     validate_corpus(extra, sibling, suggest_only=True)
     cats = corpus["categories"]
     for cat, cdef in extra["categories"].items():
@@ -296,12 +329,12 @@ def load_corpus(path):
     return corpus
 
 
-def excused(e, exc_res, text, m):
+def excused(e, exc_res, text, m, bounds=None):
     """Whether one of the entry's exceptions excuses the hit `m`. warn and
     error entries keep the sentence rule: an exception anywhere in the hit's
     sentence excuses it. A suggest entry's exception excuses the hit only
     where its own match overlaps the hit's span (design/41 §2 item 6)."""
-    a, b = sentence_bounds(text, m.start(), m.end())
+    a, b = sentence_bounds(text, m.start(), m.end(), bounds)
     window = text[a:b]
     if e.get("severity") != "suggest":
         return any(r.search(window) for r in exc_res)
@@ -318,6 +351,7 @@ def scan_doc(text: str, corpus, allow_regexes):
     own exceptions: (skip a match the exception excuses; see excused()). A
     suggest rule's bucket entry also lists each hit's text and sentence."""
     hits = {"error": [], "warn": [], "density": [], "suggest": []}
+    bounds = Bounds(text)
     for cat, cdef in corpus["categories"].items():
         for e in cdef["entries"]:
             if allow_regexes and allowed_by_gate(e, allow_regexes):
@@ -328,12 +362,12 @@ def scan_doc(text: str, corpus, allow_regexes):
             count = 0
             found = []
             for m in re.finditer(pat, text, flags):
-                if exc_res and excused(e, exc_res, text, m):
+                if exc_res and excused(e, exc_res, text, m, bounds):
                     continue
                 count += 1
                 if e.get("severity") == "suggest":
                     found.append({"text": " ".join(m.group(0).split()),
-                                  "sentence": hit_sentence(text, m.start(), m.end())})
+                                  "sentence": hit_sentence(text, m.start(), m.end(), bounds)})
             if not count:
                 continue
             bucket = "density" if e.get("tier") == "density" else e["severity"]
@@ -432,8 +466,10 @@ def apply_baseline(result, baseline_path, corpus, allow_regexes, max_sentence_wo
     pre-existing and never trip --fail-on. A failing budget is `worsened`
     only when the measured value rose above the baseline's."""
     base = scan_text(strip_exempt(read_doc(baseline_path)), corpus, allow_regexes, max_sentence_words)
+    # A suggest hit never counts, so it never names a baseline count: a suggest
+    # entry with a warn entry's category and rule would overwrite it (review 3 F1).
     base_counts = {(h["category"], h["rule"]): h["count"]
-                   for sev in base["detail"] for h in base["detail"][sev]}
+                   for sev in ("error", "warn", "density") for h in base["detail"][sev]}
     result["baseline"] = "<stdin>" if baseline_path == "-" else baseline_path
     preexisting = 0
     for sev in ("error", "warn", "density"):

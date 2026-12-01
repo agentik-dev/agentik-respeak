@@ -306,4 +306,19 @@ else pass=$((pass + 1)); echo "ok   - ...and its report holds no candidate"; fi
 out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" docs/plain.md)"
 check_out "suggest: no suggestion, no count in the summary" '1 passed, 0 skipped, 0 blocked, 0 errors$' "$out"
 
+
+# Review 3 F2: a passing file prints what it printed before the suggestions,
+# plus its suggest list alone; the resolver's dropped-key lines stay out.
+printf 'gate: {fail_on: none}\n' > "$sg/docs/.respeak.yaml"
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" docs/plain.md)"; rc=$?
+check "pass with a dropped key: exit 0" 0 "$rc"
+want="$(printf 'pass     docs/plain.md\nrespeak-check: 1 passed, 0 skipped, 0 blocked, 0 errors')"
+if [ "$out" = "$want" ]; then pass=$((pass + 1)); echo "ok   - ...and prints its pass and summary lines alone"
+else fail=$((fail + 1)); echo "FAIL - ...and prints its pass and summary lines alone (got: $out)"; fi
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" docs/held.md)"
+want="$(printf 'pass     docs/held.md\n         suggest: 1 candidate, never counted (can a plain verb say it?)\n           [ledger_idiom] parked behind: "The hotfix is parked behind the release manager." -> "waits for"\nrespeak-check: 1 passed, 0 skipped, 0 blocked, 0 errors; 1 suggestion in 1 file')"
+if [ "$out" = "$want" ]; then pass=$((pass + 1)); echo "ok   - a passing file with a dropped key prints its suggest list alone"
+else fail=$((fail + 1)); echo "FAIL - a passing file with a dropped key prints its suggest list alone (got: $out)"; fi
+rm -f "$sg/docs/.respeak.yaml"
+
 echo; echo "$pass passed, $fail failed"; [ "$fail" -eq 0 ]
