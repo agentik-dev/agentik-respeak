@@ -20,7 +20,9 @@ All patterns are RE2-safe: no lookaround and no backreference. Each entry is `se
 
 - **LOCK** = `\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b`
 - **TECH** = a scheduler's or a runtime's literal holds: keys, queues, jobs, disk, load, signals and the `SIG*` names, memory, heap, buffers, bytes, FIFOs, pipes, sockets, connections, stdout, stdin, descriptors, registers, variables, barriers, writers, seats, slots. A job queue really holds work.
-- **MONEY** = money, cash, cards, credit, bills, invoices, prices, fees, wages, rent, tickets, currencies, insurance, taxes, subscriptions, customers, refunds, loans, debts, interest, banks, taxpayers, and the currency signs.
+- **MONEY** = money, cash, bills, invoices, prices, fees, wages, rent, currencies, insurance, taxes, subscriptions, refunds, loans, debts, mortgages, banks, taxpayers, and an amount after a currency sign; with it, the payees (a plumber, a landlord, staff, a vendor, a customer).
+
+**Anchored exceptions.** Each exception names the phrase it excuses: the subject before the verb ("the mutex is held", "the plane landed") or its object ("paid the invoice", "rode his bike"), never a word elsewhere in the sentence. Key, job, load, plane, flight, train, ticket, card, credit and text are everywhere in software prose, and matched anywhere they excused the idiom itself ("the bump in flight lands", "every ticket pays for the context"). The counts below were measured with sentence-wide exceptions; the anchored ones excuse less, and were not measured again.
 
 | # | pattern | corpus /k | base /k | ratio | precision |
 |---|---|---|---|---|---|
@@ -31,8 +33,8 @@ All patterns are RE2-safe: no lookaround and no backreference. Each entry is `se
 | 5 | `\bheld to\b` | 0.024 | 0 | 148x | 96% |
 | 6 | `\b(pays\|paid)\b` | 0.035 | 0.0013 | 24x | 100% |
 | 7 | `\bstay(s\|ed)? with (the\|its\|their\|whoever)\b` | 0.008 | 0 | 51x | 81% |
-| 8 | `\b(owes?\|owed)\b` | 0.433 | 0.0003 | 898x | 100% |
-| 9 | `\b(rides?\|riding\|rode)\b` | 0.160 | 0.0010 | 142x | 100% |
+| 8 | `\b(owes\|owed)\b` | 0.433 | 0.0003 | 898x | 100% |
+| 9 | `\b(rides\|riding\|rode)\b` | 0.160 | 0.0010 | 142x | 100% |
 | 10 | `\b(lands\|landed)\b` | 0.979 | 0.0013 | 676x | about 100% not literal |
 | 11 | `\breads as\b` | 0.204 | 0.0010 | 181x | 96% |
 
@@ -40,12 +42,12 @@ All patterns are RE2-safe: no lookaround and no backreference. Each entry is `se
 2. **held by.** Exceptions: LOCK, TECH, events (a meeting, an election), assets and custody (shares, a title, an office, a prisoner). TECH lifts precision from 75% to 83%. Fix: "is guarded by", "waits on", "belongs to". Idiom: "the rule is held by a single test." Literal: "the job is held by the queue's key."
 3. **held until / held back.** Exceptions: LOCK, TECH, custody (trial, bail, escrow), a pressed button or key, `\b(tears|breath)\b`. Fix: "waits until", "is kept back". Idiom: "the release is held back until the audit." Literal: "the suspect was held until trial."
 4. **held for.** Exceptions: LOCK, TECH, custody, events, `\bheld for (questioning|ransom)\b`, and `\b(same|this|that|it|which|what|also) held for\b` (the "was true for" sense). Fix: "waits for". Idiom: "the change is held for the owner." Literal: "he was held for questioning."
-5. **held to.** Exception: `\bheld to (ransom|account|a draw)\b`. Fix: "must meet", "is checked against". Idiom: "each message is held to the style rules." Literal: "the board was held to account."
+5. **held to.** Exceptions: `\bheld to (ransom|account|a draw)\b`; an event held to do something ("the vote was held to decide"); a bound (`held to a minimum`, `held to within`, a number); a thing held to a wall; a person who holds to their principles. Fix: "must meet", "is checked against". Idiom: "each message is held to the style rules." Literal: "the board was held to account."
 6. **pays / paid.** Exceptions: MONEY, `\bpa(ys|id)( \w+)? attention\b`, `\bpa(ys|id) off\b`, `\b(get|gets|got|getting) paid\b`. Fix: "costs": say what it costs. Leaving the base form "pay" out keeps the baseline at 0.0013 per 1000 words; with it, 0.0074. Idiom: "every request pays for the whole file." Literal: "she paid the invoice."
-7. **stays with.** Exceptions: a person who stays with the children, the family or a group, or keeps up with a vehicle; `\b(text|characters?|markers?|overlays?)\b` for an editor's markers, a sense the baseline uses 4 times. Fix: "belongs to", "is decided by". Idiom: "the final call stays with the lead." Literal: "the marker stays with the text around it."
-8. **owes / owed.** The densest after "lands". Exceptions: MONEY. Fix: "is still to do", "needs", "is due". Idiom: "a second review is owed." Literal: "he owes the bank money."
-9. **rides / riding / rode.** Exception: vehicles, animals and waves (a bike, a horse, a train, an elevator, a passenger). Fix: "goes with", "ships in", "is fixed in". Idiom: "the small fix rides the next release." Literal: "she rides the train to work."
-10. **lands / landed.** Exceptions: aircraft (a plane, a flight, a runway, a drone), and `\blanded (a|an|the) (job|role|client|contract|deal|interview|punch|blow)\b`. Fix: "merges", "is merged", "arrives". About 85% of hits mean "merged", the rest "arrives". It is a software term of art, so it flags at density only, and a project that uses it on purpose can allow it through `gate.allow`. The noun "landing" stays out. Idiom: "the patch lands after the freeze." Literal: "the plane landed late."
+7. **stays with.** Exceptions: a person who stays with the children, the family or a group, or keeps up with a vehicle; an editor's text, marker or overlay as the subject, a sense the baseline uses 4 times. Fix: "belongs to", "is decided by". Idiom: "the final call stays with the lead." Literal: "the marker stays with the text around it."
+8. **owes / owed.** The densest after "lands". Exceptions: MONEY, as the object or the subject ("the landlord is owed rent"). The base form "owe" stays out, as "pay" does: "owe you an apology" is ordinary English. Fix: "is still to do", "needs", "is due". Idiom: "a second review is owed." Literal: "he owes the bank money."
+9. **rides / riding / rode.** Exception: a vehicle or an animal as the object (a bike, a horse, a ferry, an elevator); train, bus and wave stay out, since release trains, event buses and waves of fixes are software prose. The base form "ride" stays out: the noun "a ride home" is ordinary English. Fix: "goes with", "ships in", "is fixed in". Idiom: "the small fix rides the next release." Literal: "he rode his bike along the river."
+10. **lands / landed.** Exceptions: an aircraft as the subject (a plane, a jet, a helicopter, a rover), a runway or an airport after the verb, and `\blanded (a|an|the) (job|role|client|contract|deal|interview|punch|blow)\b`. Fix: "merges", "is merged", "arrives". About 85% of hits mean "merged", the rest "arrives". It is a software term of art, so it flags at density only, and a project that uses it on purpose can allow it through `gate.allow`. The noun "landing" stays out. Idiom: "the patch lands after the freeze." Literal: "the plane landed late."
 11. **reads as.** Exception: `\breads as follows\b`, the plain sense and the baseline's only use. Fix: "counts as", "is taken as", "shows as". Idiom: "an empty file reads as a pass." Literal: "the clause reads as follows."
 
 ## (c) Considered and rejected
