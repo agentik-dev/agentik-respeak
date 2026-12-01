@@ -331,7 +331,7 @@ LEDGER_IDIOM = {
 }
 
 # rule -> idiom sentences a software word elsewhere in the sentence once
-# excused (review 1, F1 to F5): each must flag.
+# excused (review 1, F1 to F5; review 2, F1 and F2): each must flag.
 LEDGER_OVERMATCH = {
     r'\b(lands|landed)\b': [
         "The control-plane fix lands after the freeze.\n",
@@ -346,11 +346,16 @@ LEDGER_OVERMATCH = {
     r'\b(owes|owed)\b': [
         "The row owes a credit line to the research.\n",
         "A second review is owed on the ticket.\n",
-        "Each card on the board owes one more pass.\n"],
+        "Each card on the board owes one more pass.\n",
+        # review 2, F1: a payee counts only when it is plainly a person.
+        "The module owes its workers a drain step.\n"],
     r'\b(pays|paid)\b': [
         "Every ticket pays for the whole context.\n",
         "The change pays for itself in the areas of interest.\n",
-        "The hook pays for $PATH lookups on every turn.\n"],
+        "The hook pays for $PATH lookups on every turn.\n",
+        # review 2, F1: workers and drivers are software words too.
+        "Each request pays for the extra workers.\n",
+        "The patch pays for the slower drivers.\n"],
     r'\bstay(s|ed)? with (the|its|their|whoever)\b': [
         "The final call stays with the lead, who edits the text.\n",
         "The decision stays with the owner, not the characters in the plot.\n"],
@@ -359,13 +364,17 @@ LEDGER_OVERMATCH = {
         "The decision is held by the owner under load.\n"],
     r'\bheld for\b': [
         "The change is held for the owner while the job runs.\n",
-        "The question is held for the owner, a key decision.\n"],
+        "The question is held for the owner, a key decision.\n",
+        # review 2, F2: a poll is a runtime's loop, not an event held.
+        "The poll is held for the next tick.\n"],
     r'\bheld (until|back)\b': [
         "The row is held until the owner reads the memory file.\n",
         "The release is held back until the writers sign off.\n",
         "The deploy is held until the trigger fires.\n"],
     r'\bheld to\b': [
-        "Each message is held to the voice rules.\n"],
+        "Each message is held to the voice rules.\n",
+        # review 2, F2: an event counts only when held to do something.
+        "Each match is held to the same budget.\n"],
     r'\breads as\b': [
         "An empty gate reads as a pass.\n"],
 }
@@ -467,7 +476,7 @@ class TestLedgerIdiom(unittest.TestCase):
 
 
     def test_a_software_word_elsewhere_excuses_nothing(self):
-        """Review 1, F1 to F5: each exception names the phrase it excuses."""
+        """Review 1, F1 to F5, and review 2: each exception names its phrase."""
         for rule, sentences in LEDGER_OVERMATCH.items():
             for sentence in sentences:
                 with self.subTest(rule=rule, sentence=sentence.strip()):
