@@ -230,51 +230,93 @@ class TestCaseSensitiveStockNames(unittest.TestCase):
 
 
 # rule -> (sentences in the ledger idiom, sentences whose sense is literal).
-# The owner asked for the first five on 2026-12-01; the sixth is their kin.
+# The owner asked for "no longer held", "held by", "held until", "pays for
+# it" and "stays with the" on 2026-12-01; research/sources/ledger-idiom.md
+# measured them and their kin and gives these eleven. The first idiom line
+# of each is that file's invented sample; the literal lines cover each of
+# the entry's exception lists, one or more lines per list.
 LEDGER_IDIOM = {
     r'\bno longer held\b': (
-        ["The push is no longer held, so the row lands tonight.\n",
-         "That rule is no longer held by anyone on the team.\n"],
-        ["The lock is no longer held once the writer returns.\n",
-         "After the call the mutex is no longer held by the worker thread.\n"],
+        ["The review is no longer held.\n",
+         "The push is no longer held, so the row goes out tonight.\n"],
+        ["The mutex is no longer held.\n",                              # locks
+         "The key is no longer held once the process exits.\n"],       # runtime
     ),
     r'\bheld by\b': (
-        ["The decision is held by the owner until the review ends.\n",
+        ["The rule is held by a single test.\n",
          "Each open question is held by the coordinator's sitting.\n"],
-        ["The lock is held by the second thread while it writes.\n",
-         "The meeting was held by the city council on Monday.\n",
-         "Most of the shares are held by two pension funds.\n"],
+        ["The job is held by the queue's key.\n",                      # runtime
+         "The spinlock is held by the second goroutine.\n",            # locks
+         "The meeting was held by the city council on Monday.\n",      # events
+         "Most of the shares are held by two pension funds.\n"],       # assets
     ),
-    r'\bheld until\b': (
-        ["The launch is held until the meter drops below the line.\n",
+    r'\bheld (until|back)\b': (
+        ["The release is held back until the audit.\n",
          "Every write is held until the review is ruled.\n"],
-        ["The suspect was held until trial without bail.\n",
-         "The deposit is held until closing in an escrow account.\n",
-         "Press the button and keep it held until the light blinks.\n"],
+        ["The suspect was held until trial.\n",                        # custody
+         "The spinlock is held until the handler returns.\n",          # locks
+         "The signal is held back until the handler returns.\n",       # runtime
+         "Press the button and keep it held until the light blinks.\n",  # press
+         "She held back her tears until the car pulled away.\n",       # tears
+         "He kept his breath held until the diver surfaced.\n"],       # breath
     ),
-    r'\bpays? for (it|itself|them)\b': (
-        ["The extra review round pays for itself in fewer regressions.\n",
-         "A line in the prompt is read every turn, so the turn pays for it.\n"],
-        ["She paid cash, and he pays for it with a card next time.\n",
-         "The company pays for them out of the travel budget at the listed price.\n"],
+    r'\bheld for\b': (
+        ["The change is held for the owner.\n"],
+        ["He was held for questioning.\n",                             # questioning
+         "The crew was held for ransom off the coast.\n",              # ransom
+         "The lease is held for thirty seconds at most.\n",            # locks
+         "The connection is held for the length of the request.\n",    # runtime
+         "The suspect was held for two days in jail.\n",               # custody
+         "The conference is held for three days each spring.\n",       # events
+         "The same held for the second sample.\n"],                    # was true for
     ),
-    r'\bpaid (for )?every (turn|call|session)\b': (
-        ["An entry in the file is paid every turn, so it must change behaviour.\n",
-         "That context is paid for every call the agent makes.\n"],
-        ["The tutor is paid every session at an hourly rate of forty dollars.\n"],
+    r'\bheld to\b': (
+        ["Each message is held to the style rules.\n"],
+        ["The board was held to account.\n",
+         "The champion was held to a draw in the final.\n"],
     ),
-    r'\bstays? with the\b': (
-        ["The final call stays with the owner, never the builder.\n",
-         "The record stays with the row that opened it.\n"],
-        ["She stays with the children while their parents travel.\n",
-         "On the hike, stay with the group and keep to the trail.\n"],
+    r'\b(pays|paid)\b': (
+        ["Every request pays for the whole file.\n",
+         "An entry in the file is paid every turn, so it must change behaviour.\n"],
+        ["She paid the invoice.\n",                                    # money
+         "He owes interest, so he paid the loan early.\n",             # money, A2 kin
+         "He paid close attention to the logs.\n",                     # attention
+         "The long week paid off in the end.\n",                       # pay off
+         "They got paid on Friday.\n"],                                # get paid
+    ),
+    r'\bstay(s|ed)? with (the|its|their|whoever)\b': (
+        ["The final call stays with the lead.\n",
+         "The record stays with whoever opened it.\n"],
+        ["The marker stays with the text around it.\n",                # editor
+         "She stays with the children while their parents travel.\n",  # people
+         "He stayed with their grandparents for the summer.\n"],       # people
+    ),
+    r'\b(owes?|owed)\b': (
+        ["A second review is owed.\n",
+         "The coordinator owes one more pass.\n"],
+        ["He owes the bank money.\n"],                                 # money
+    ),
+    r'\b(rides?|riding|rode)\b': (
+        ["The small fix rides the next release.\n"],
+        ["She rides the train to work.\n",
+         "He rode his bike along the river.\n"],
+    ),
+    r'\b(lands|landed)\b': (
+        ["The patch lands after the freeze.\n",
+         "The row landed, so the install can start.\n"],
+        ["The plane landed late.\n",                                   # aircraft
+         "She landed a job at the studio.\n"],                         # landed a job
+    ),
+    r'\breads as\b': (
+        ["An empty file reads as a pass.\n"],
+        ["The clause reads as follows.\n"],
     ),
 }
 
 
 class TestLedgerIdiom(unittest.TestCase):
-    """The bookkeeping register (holding, paying, staying) flags at density
-    as possibly overused, and its literal senses pass."""
+    """The bookkeeping register (holding, owing, paying, riding, landing)
+    flags at density as possibly overused, and its literal senses pass."""
 
     def category(self):
         cats = CORPUS["categories"]
@@ -338,6 +380,33 @@ class TestLedgerIdiom(unittest.TestCase):
                 body = body if nxt == -1 else body[:nxt]
                 self.assertIn("exceptions:", body)
                 self.assertIn("#", body[body.index("exceptions:"):])
+
+    def raw_block(self):
+        with open(CORPUS_PATH, encoding="utf-8") as f:
+            raw = f.read()
+        return raw[raw.index("  ledger_idiom:"):]
+
+    def test_lands_is_marked_a_term_of_art(self):
+        """`lands` is a software term of art: its comment says so, and that
+        it flags at density only."""
+        block = self.raw_block()
+        body = block[block.index(r"'\b(lands|landed)\b'"):]
+        body = body[:body.find("- pattern:", 1)]
+        self.assertIn("term of art", body)
+        self.assertIn("density", body)
+
+    def test_the_category_cites_its_sources(self):
+        """The note's claim (no published catalogue lists the register; its
+        nearest kin are copula avoidance and excess style verbs) is cited."""
+        header = self.raw_block().split("    entries:")[0]
+        for url in ("https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
+                    "https://arxiv.org/abs/2406.07016",
+                    "research/sources/ledger-idiom.md"):
+            with self.subTest(url=url):
+                self.assertIn(url, header)
+        note = self.category()["note"]
+        self.assertIn("copula", note)
+        self.assertIn("style verbs", note)
 
 
 if __name__ == "__main__":
