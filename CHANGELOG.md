@@ -2,6 +2,11 @@
 
 Versions follow `.claude-plugin/plugin.json`. Dates are commit dates.
 
+## 0.13.5 (2026-12-01)
+
+- A new `ledger_idiom` category in `banned-phrases.yaml` flags `no longer held`, `held by`, `held until`, `pays for it`, `paid every turn` and `stays with the` as possibly overused. Each counts against the density budget, never per hit, and its fix names the plain verb, such as "waits until" or "belongs to".
+- Their literal senses pass: a lock that a thread holds, a meeting a council holds, a payment in money, a person who stays with the children.
+
 ## 0.13.4 (2026-11-19)
 
 - In `agentik-respeak describe config --json`, a setting a `scopes:` entry sets gets a `change.block` inside that entry, named by its `paths`. Before, the block sat at the file's top level, where the scope still wins.
