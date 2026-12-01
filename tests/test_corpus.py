@@ -324,7 +324,9 @@ LEDGER_IDIOM = {
          "She landed a job at the studio.\n"],                         # landed a job
     ),
     r'\breads as\b': (
-        ["An empty file reads as a pass.\n"],
+        ["An empty file reads as a pass.\n",
+         "The summary reads as little more than a list of commits.\n",   # review 3 O1
+         "An empty config reads as much a pass as a clean run does.\n"],
         ["The clause reads as follows.\n"],
     ),
 }
@@ -494,7 +496,9 @@ class TestLedgerIdiomSuggestions(unittest.TestCase):
         """"owe", "ride" and "pay" stay out: "a ride home" and "owe you an
         apology" are ordinary English."""
         for sentence in ("He gave his friend a ride home.\n", "I owe you an apology.\n",
-                         "We pay the overhead once.\n", "The decoder reads as many bytes as it needs.\n"):
+                         "We pay the overhead once.\n", "The decoder reads as many bytes as it needs.\n",
+                         "The client reads as much data as the buffer holds.\n",
+                         "The scanner reads as far as the first blank line.\n"):
             with self.subTest(sentence=sentence.strip()):
                 self.assertEqual(suggest_texts(sentence), [])
 

@@ -60,7 +60,7 @@ categories:
         provenance: owner-preference
         exceptions:
           - '\breads as follows\b'
-          - '\breads as (many|much|few|little|long|far)\b'
+          - '\breads as (many|much|few|little|long|far)( [a-z]+)? as\b'
       - pattern: '\bcarries\b'
         severity: suggest
         fix: '"has", "includes" or "brings": name what it holds'
