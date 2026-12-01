@@ -585,3 +585,68 @@ categories:
         # candidate for the LLM default-name basin, and `exceptions:` cannot
         # separate the two because they compile with re.I. This entry is the
         # one place the corpus asks for case-sensitive matching.
+
+  ledger_idiom:
+    note: >
+      A bookkeeping register (holding, paying, staying) that reads as AI
+      speak when it stands in for a plain verb: "the push is held until the
+      review", "the turn pays for it", "the call stays with the owner". The
+      owner asked for these on 2026-12-01; no research catalog lists them,
+      so each is an owner preference. They are possibly overused, not
+      wrong, so each flags at density, never per hit.
+    entries:
+      - pattern: '\bno longer held\b'
+        severity: warn
+        fix: "the plain verb: it is released, free, or dropped"
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b'
+        # A lock, mutex or lease that a thread holds is the literal sense.
+      - pattern: '\bheld by\b'
+        severity: warn
+        fix: "belongs to, or waits on: name who owns it or what it waits for"
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b'
+          - '\b(meetings?|conferences?|events?|elections?|ceremon(y|ies)|workshops?|summits?|hearings?|festivals?|auctions?|exhibitions?|referend(um|a))\b'
+          - '\b(shares?|stocks?|stakes?|bonds?|assets?|funds?|deposits?|escrow|mortgages?|patents?|titles?|world records?|office|hostages?|prisoners?|custody|captives?)\b'
+        # Literal senses: a lock a thread holds; an event someone holds; an
+        # asset, a title, an office or a person in custody that someone holds.
+      - pattern: '\bheld until\b'
+        severity: warn
+        fix: "waits until"
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\b(locks?|mutex(es)?|semaphores?|latch(es)?|spinlocks?|leases?|GIL|flock|threads?|goroutines?)\b'
+          - '\b(custody|trial|bail|arrest(ed)?|jail|prison|detain(ed)?|suspects?|escrow|deposits?|closing|funds?)\b'
+          - '\b(buttons?|keys?|press(ed)?|pedals?|triggers?)\b'
+        # Literal senses: a lock held until release; a person held until
+        # trial; money in escrow; a button or key held down until a signal.
+      - pattern: '\bpays? for (it|itself|them)\b'
+        severity: warn
+        fix: "costs, or is worth it: say what it costs and what it buys"
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '[$€£¥]|\b(money|cash|cards?|credit|debit|bills?|invoices?|prices?|fees?|salar(y|ies)|wages?|rent|tickets?|dollars?|cents?|euros?|pounds?|insurance|tax(es)?|subscriptions?|customers?|buyers?|employers?|refunds?)\b'
+        # A payment in money is the literal sense.
+      - pattern: '\bpaid (for )?every (turn|call|session)\b'
+        severity: warn
+        fix: "costs every turn: say what it costs"
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '[$€£¥]|\b(money|cash|dollars?|cents?|euros?|pounds?|salar(y|ies)|wages?|fees?|rates?|hourly|invoices?|billed|billing|tutors?|therapists?|coach(es)?)\b'
+        # A person paid in money per session is the literal sense.
+      - pattern: '\bstays? with the\b'
+        severity: warn
+        fix: "belongs to, or keeps: name who keeps it"
+        tier: density
+        provenance: owner-preference
+        exceptions:
+          - '\bstay(s|ed|ing)? with the (kids|children|family|baby|babies|patients?|group|host|hosts|dogs?|horses?|herd|flock|tour|car|vehicle|boat|ship|grandparents|parents|elderly|sick|wounded)\b'
+        # A person who stays with someone, or keeps up with a group or a
+        # vehicle, is the literal sense; any other subject flags.
