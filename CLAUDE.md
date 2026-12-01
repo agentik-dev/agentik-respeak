@@ -13,7 +13,7 @@ skills, agent prompts, packets and sittings are read by a model, not gated.
 
 **Editing a human-lane file.** Do not hand-edit prose in those files: the
 gate checks their register. Ask the `respeak:respeak` agent (each call reads
-about 45 KB of corpus) for its technical-mode editorial pass over the file,
+about 48 KB of corpus) for its technical-mode editorial pass over the file,
 written to a scratch path, then prove the edit changed only prose:
 
 ```sh
