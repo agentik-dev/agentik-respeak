@@ -229,5 +229,116 @@ class TestCaseSensitiveStockNames(unittest.TestCase):
         self.assertIn(STOCK_NAMES, rules_hit("Lyra opened the door and read the map.\n"))
 
 
+# rule -> (sentences in the ledger idiom, sentences whose sense is literal).
+# The owner asked for the first five on 2026-12-01; the sixth is their kin.
+LEDGER_IDIOM = {
+    r'\bno longer held\b': (
+        ["The push is no longer held, so the row lands tonight.\n",
+         "That rule is no longer held by anyone on the team.\n"],
+        ["The lock is no longer held once the writer returns.\n",
+         "After the call the mutex is no longer held by the worker thread.\n"],
+    ),
+    r'\bheld by\b': (
+        ["The decision is held by the owner until the review ends.\n",
+         "Each open question is held by the coordinator's sitting.\n"],
+        ["The lock is held by the second thread while it writes.\n",
+         "The meeting was held by the city council on Monday.\n",
+         "Most of the shares are held by two pension funds.\n"],
+    ),
+    r'\bheld until\b': (
+        ["The launch is held until the meter drops below the line.\n",
+         "Every write is held until the review is ruled.\n"],
+        ["The suspect was held until trial without bail.\n",
+         "The deposit is held until closing in an escrow account.\n",
+         "Press the button and keep it held until the light blinks.\n"],
+    ),
+    r'\bpays? for (it|itself|them)\b': (
+        ["The extra review round pays for itself in fewer regressions.\n",
+         "A line in the prompt is read every turn, so the turn pays for it.\n"],
+        ["She paid cash, and he pays for it with a card next time.\n",
+         "The company pays for them out of the travel budget at the listed price.\n"],
+    ),
+    r'\bpaid (for )?every (turn|call|session)\b': (
+        ["An entry in the file is paid every turn, so it must change behaviour.\n",
+         "That context is paid for every call the agent makes.\n"],
+        ["The tutor is paid every session at an hourly rate of forty dollars.\n"],
+    ),
+    r'\bstays? with the\b': (
+        ["The final call stays with the owner, never the builder.\n",
+         "The record stays with the row that opened it.\n"],
+        ["She stays with the children while their parents travel.\n",
+         "On the hike, stay with the group and keep to the trail.\n"],
+    ),
+}
+
+
+class TestLedgerIdiom(unittest.TestCase):
+    """The bookkeeping register (holding, paying, staying) flags at density
+    as possibly overused, and its literal senses pass."""
+
+    def category(self):
+        cats = CORPUS["categories"]
+        self.assertIn("ledger_idiom", cats)
+        return cats["ledger_idiom"]
+
+    def test_the_category_loads_with_the_schema(self):
+        rm.validate_corpus(CORPUS, CORPUS_PATH)
+        cat = self.category()
+        self.assertTrue(cat.get("note"))
+        rules = [e.get("pattern") or e.get("phrase") for e in cat["entries"]]
+        self.assertEqual(sorted(rules), sorted(LEDGER_IDIOM))
+
+    def test_each_entry_is_a_density_warn_of_the_owner(self):
+        for e in self.category()["entries"]:
+            with self.subTest(rule=e.get("pattern")):
+                self.assertEqual(e.get("severity"), "warn")
+                self.assertEqual(e.get("tier"), "density")
+                self.assertEqual(e.get("provenance"), "owner-preference")
+                self.assertTrue(e.get("fix"))
+
+    def test_patterns_are_re2_safe(self):
+        """No lookaround and no backreference, as the file's header asks."""
+        for e in self.category()["entries"]:
+            for rx in [e.get("pattern", "")] + list(e.get("exceptions") or []):
+                with self.subTest(regex=rx):
+                    for bad in ("(?=", "(?!", "(?<=", "(?<!", "(?P=", "\\1", "\\2"):
+                        self.assertNotIn(bad, rx)
+
+    def test_the_idiom_flags(self):
+        for rule, (idioms, _) in LEDGER_IDIOM.items():
+            for sentence in idioms:
+                with self.subTest(rule=rule, sentence=sentence.strip()):
+                    self.assertIn(rule, rules_hit(sentence))
+
+    def test_the_literal_sense_passes(self):
+        for rule, (_, literals) in LEDGER_IDIOM.items():
+            for sentence in literals:
+                with self.subTest(rule=rule, sentence=sentence.strip()):
+                    self.assertNotIn(rule, rules_hit(sentence))
+
+    def test_a_hit_counts_at_density_not_per_hit(self):
+        text = rm.strip_exempt(LEDGER_IDIOM[r'\bheld by\b'][0][0])
+        hits = rm.scan_doc(text, CORPUS, [])
+        self.assertIn(r'\bheld by\b', {h["rule"] for h in hits["density"]})
+        self.assertNotIn(r'\bheld by\b', {h["rule"] for h in hits["warn"]})
+
+    def test_every_exception_is_documented(self):
+        """The loader drops comments, so this reads the raw text: each
+        entry with exceptions carries a comment naming the literal sense."""
+        with open(CORPUS_PATH, encoding="utf-8") as f:
+            raw = f.read()
+        block = raw[raw.index("  ledger_idiom:"):]
+        for e in self.category()["entries"]:
+            if not e.get("exceptions"):
+                continue
+            rule = e["pattern"]
+            with self.subTest(rule=rule):
+                body = block[block.index(rule):]
+                nxt = body.find("- pattern:", 1)
+                body = body if nxt == -1 else body[:nxt]
+                self.assertIn("exceptions:", body)
+                self.assertIn("#", body[body.index("exceptions:"):])
+
+
 if __name__ == "__main__":
     unittest.main()
