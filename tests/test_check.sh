@@ -265,4 +265,74 @@ done
 out="$(cd "$upper" && bash "$CHECK" notes.TXT)"; rc=$?
 check "notes.TXT is still not Markdown (exit 0)" 0 "$rc"
 
+# design/41: a suggest hit is listed under the file's line, never counted.
+# A copy of the plugin with a fixture suggestions.yaml keeps this independent
+# of the shipped one.
+sgroot="$work/plugin-sg"; cp -R "$REPO_ROOT/plugin" "$sgroot"
+cat > "$sgroot/corpus/suggestions.yaml" <<'YAML'
+version: 1
+categories:
+  ledger_idiom:
+    entries:
+      - pattern: '\bparked behind\b'
+        severity: suggest
+        fix: '"waits for"'
+        provenance: owner-preference
+YAML
+sgcheck="$sgroot/scripts/respeak-check.sh"
+sg="$work/sg"; mkdir -p "$sg/.claude/respeak" "$sg/docs"
+printf 'version: 3\ngate: {enabled: true, include: ["**/*.md"], fail_on: warn}\n' > "$sg/.claude/respeak/config.yaml"
+printf '# Held\n\nThe hotfix is parked behind the release manager.\n' > "$sg/docs/held.md"
+printf '# Plain\n\nThe release ships on Friday.\n' > "$sg/docs/plain.md"
+git -C "$sg" init -q && git -C "$sg" add docs .claude && git -C "$sg" -c user.email=t@example.com -c user.name=t commit -q -m init
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck")"; rc=$?
+check "suggest: a suggest-only file passes at fail_on warn (exit 0)" 0 "$rc"
+check_out "...its pass line" 'pass     docs/held.md' "$out"
+check_out "...its candidate under it" '         \[ledger_idiom\] parked behind: "The hotfix is parked behind the release manager."' "$out"
+check_out "...the summary's count" '2 passed, 0 skipped, 0 blocked, 0 errors; 1 suggestion in 1 file$' "$out"
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" --quiet)"; rc=$?
+check "suggest: --quiet passes (exit 0)" 0 "$rc"
+if printf '%s' "$out" | grep -q 'parked behind\|suggest:'; then fail=$((fail + 1)); echo "FAIL - ...and prints no candidate (got: $out)"
+else pass=$((pass + 1)); echo "ok   - ...and prints no candidate"; fi
+printf '# Bad\n\nThis design is load-bearing, and the fix is parked behind the owner.\n' > "$sg/docs/bad.md"
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" docs/bad.md)"; rc=$?
+check "suggest: a blocked file still blocks (exit 1)" 1 "$rc"
+check_out "...its candidates in its report" 'parked behind: "This design is load-bearing, and the fix is parked behind the owner."' "$out"
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" --quiet docs/bad.md)"; rc=$?
+check "suggest: a blocked file under --quiet still blocks (exit 1)" 1 "$rc"
+check_out "...and keeps its error hit" 'load-bearing' "$out"
+if printf '%s' "$out" | grep -q 'parked behind\|suggest:'; then fail=$((fail + 1)); echo "FAIL - ...and its report holds no candidate (got: $out)"
+else pass=$((pass + 1)); echo "ok   - ...and its report holds no candidate"; fi
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" docs/plain.md)"
+check_out "suggest: no suggestion, no count in the summary" '1 passed, 0 skipped, 0 blocked, 0 errors$' "$out"
+
+
+# Review 3 F2: a passing file prints what it printed before the suggestions,
+# plus its suggest list alone; the resolver's dropped-key lines stay out.
+printf 'gate: {fail_on: none}\n' > "$sg/docs/.respeak.yaml"
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" docs/plain.md)"; rc=$?
+check "pass with a dropped key: exit 0" 0 "$rc"
+want="$(printf 'pass     docs/plain.md\nrespeak-check: 1 passed, 0 skipped, 0 blocked, 0 errors')"
+if [ "$out" = "$want" ]; then pass=$((pass + 1)); echo "ok   - ...and prints its pass and summary lines alone"
+else fail=$((fail + 1)); echo "FAIL - ...and prints its pass and summary lines alone (got: $out)"; fi
+out="$(cd "$sg" && CLAUDE_PLUGIN_ROOT="$sgroot" bash "$sgcheck" docs/held.md)"
+want="$(printf 'pass     docs/held.md\n         suggest: 1 candidate, never counted (can a plain verb say it?)\n           [ledger_idiom] parked behind: "The hotfix is parked behind the release manager." -> "waits for"\nrespeak-check: 1 passed, 0 skipped, 0 blocked, 0 errors; 1 suggestion in 1 file')"
+if [ "$out" = "$want" ]; then pass=$((pass + 1)); echo "ok   - a passing file with a dropped key prints its suggest list alone"
+else fail=$((fail + 1)); echo "FAIL - a passing file with a dropped key prints its suggest list alone (got: $out)"; fi
+rm -f "$sg/docs/.respeak.yaml"
+
+# Review 4 F1: a 150 KB table, a block with no sentence mark and a suggest hit
+# on every row, passes with the shipped corpus inside the gate's deadline, as
+# at main (each hit's window is bounded, not the whole block). Main and the fix
+# measure it in about 1 s; the deadline is cut to 5 s so the unbounded search
+# (about 13 s here) misses it on any machine.
+tb="$work/table"; mkdir -p "$tb/.claude/respeak" "$tb/docs"
+printf 'version: 3\ngate: {enabled: true, include: ["**/*.md"], fail_on: error}\n' > "$tb/.claude/respeak/config.yaml"
+awk 'BEGIN { print "# Costs\n\n| item | cost | note |\n|---|---|---|"; n = 40
+  for (i = 0; n < 150 * 1024; i++) { r = sprintf("| item %d | %d KB | the session pays for the window |", i, i % 97); print r; n += length(r) + 1 } }' > "$tb/docs/costs.md"
+git -C "$tb" init -q && git -C "$tb" add docs .claude && git -C "$tb" -c user.email=t@example.com -c user.name=t commit -q -m init
+out="$(cd "$tb" && RESPEAK_GATE_DEADLINE=5 bash "$CHECK" 2>&1)"; rc=$?
+check "a 150 KB table with a hit on every row passes (exit 0)" 0 "$rc"
+check_out "...with a verdict, inside the deadline" 'respeak-check: 1 passed, 0 skipped, 0 blocked, 0 errors' "$out"
+
 echo; echo "$pass passed, $fail failed"; [ "$fail" -eq 0 ]

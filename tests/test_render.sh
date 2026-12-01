@@ -68,6 +68,7 @@ cat > "$work/bin/claude" <<'SH'
 { echo "args: $*"; echo "depth: ${RESPEAK_RENDER_DEPTH:-}"
   echo "session: depth=${CLAUDE_SESSION_DEPTH:-} helper=${CLAUDE_SESSION_HELPER:-} row=${RELAY_ROW:-} turns=${CLAUDE_SESSION_MAX_TURNS:-}"; } >> "$FAKE_LOG"
 prompt="$(cat)"
+[ -n "${FAKE_PROMPTS:-}" ] && printf '=====PROMPT=====\n%s\n' "$prompt" >> "$FAKE_PROMPTS"
 case "${FAKE_MODE:-echo}" in
   sleep) sleep "$FAKE_SLEEP" ;;
   banned) printf '%s\n' '{"result": "# Fixture\n\nThis design is load-bearing for the release.\n"}' ;;
@@ -333,5 +334,29 @@ done
 
 alive=0; for d in $decoys; do kill -0 "$d" 2>/dev/null && alive=$((alive + 1)); done
 check "the survivor cases passed with all five decoys alive (ADV11-4)" 5 "$alive"
+
+# --- design/41 (the refuter's F2): the retry never orders a suggest reword --
+rroot="$work/plugin-sg"; cp -R "$REPO_ROOT/plugin" "$rroot"
+cat > "$rroot/corpus/suggestions.yaml" <<'YAML'
+version: 1
+categories:
+  ledger_idiom:
+    entries:
+      - pattern: '\bheld (by|for)\b'
+        severity: suggest
+        fix: '"waits for"'
+        provenance: owner-preference
+YAML
+: > "$work/prompts.txt"
+rm -f "$out"; FAKE_PROMPTS="$work/prompts.txt" FAKE_MODE=said \
+  FAKE_RESULT="$(printf '# Fixture\n\nThis design is load-bearing, and the fix is held for the owner.\n')" \
+  CLAUDE_PLUGIN_ROOT="$rroot" bash "$RENDER" --mode technical --source "$src" --out "$out" --max-rounds 2 >/dev/null 2>"$work/sg.err"; rc=$?
+check "render: an error hit with a suggest hit still fails after 2 rounds (exit 1)" 1 "$rc"
+check_out "...the round's report on stderr lists the candidate" 'held for: "This design is load-bearing' "$(cat "$work/sg.err")"
+retry="$(awk 'f; /^=====PROMPT=====$/ {n++; f = (n == 2)}' "$work/prompts.txt")"
+check_out "...the retry's header names error-severity hits alone" 'rewrite to clear every error-severity hit below ---' "$retry"
+check_out "...the retry's report keeps the error hit" 'load-bearing' "$(printf '%s' "$retry" | sed -n '/previous attempt failed/,$p')"
+if printf '%s\n' "$retry" | grep -q '^suggest:\|held for: "'; then bad "...the retry's appended report holds no suggest block"
+else ok "...the retry's appended report holds no suggest block"; fi
 
 echo; echo "$pass passed, $fail failed"; [ "$fail" -eq 0 ]

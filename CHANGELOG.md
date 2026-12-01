@@ -2,6 +2,16 @@
 
 Versions follow `.claude-plugin/plugin.json`. Dates are commit dates.
 
+## 0.14.0 (2026-12-01)
+
+- A third severity, `suggest`, beside `error` and `warn`. A suggest hit is a question for the narrator, never a ban: can a plain verb say this without losing the meaning, the subject or the precision? The narrator rewords only when all three survive, and keeps the word when unsure.
+- The new `corpus/suggestions.yaml` holds the suggest entries. `respeak-measure.py` loads it next to the corpus it is given, with no flag. A suggest entry with `tier: density`, or any other severity in that file, is a setup error (exit 2). An empty or comment-only file turns suggestions off.
+- The scanner lists each suggest hit with its sentence after the density line, at most 12, then `and N more`. JSON gains `suggest_hits` and `detail.suggest`. A suggestion never counts: not for `--fail-on`, a budget, density or `--baseline`.
+- `respeak-check.sh` prints a file's candidates under its line, and none under `--quiet`. Its summary adds `N suggestions in M files`. Exit codes do not change.
+- The retry in `respeak-render.sh` sends back the report without the suggest block, and asks to clear error-severity hits alone.
+- The first entries, `ledger_idiom`, name a bookkeeping register in agent prose: `held by` and its kin, `pays`, `owes`, `rides`, `lands`, `stays with`, `reads as` and `carries`. An exception made of the hit's own words, such as `paid off` or `reads as follows`, excuses only the hit it overlaps. `research/sources/ledger-idiom.md` gives the measurement.
+- Each narrator call reads about 48 KB of corpus, 3 KB more than before.
+
 ## 0.13.4 (2026-11-19)
 
 - In `agentik-respeak describe config --json`, a setting a `scopes:` entry sets gets a `change.block` inside that entry, named by its `paths`. Before, the block sat at the file's top level, where the scope still wins.

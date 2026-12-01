@@ -229,5 +229,308 @@ class TestCaseSensitiveStockNames(unittest.TestCase):
         self.assertIn(STOCK_NAMES, rules_hit("Lyra opened the door and read the map.\n"))
 
 
+# rule -> (sentences in the ledger idiom, sentences whose sense is literal).
+# The rules are the eleven the category had as density warns; since
+# design/41 the register is eight reword suggestions in suggestions.yaml
+# (TestLedgerIdiomSuggestions), where every idiom and every literal sample
+# but the fixed phrases is a candidate: telling the senses apart is the
+# narrator's question, not a word list's. All sentences are invented.
+LEDGER_IDIOM = {
+    r'\bno longer held\b': (
+        ["The review is no longer held.\n",
+         "The push is no longer held, so the row goes out tonight.\n"],
+        ["The mutex is no longer held.\n",                              # locks
+         "The key is no longer held once the process exits.\n"],       # runtime
+    ),
+    r'\bheld by\b': (
+        ["The rule is held by a single test.\n",
+         "Each open question is held by the coordinator's sitting.\n"],
+        ["The job is held by the queue's key.\n",                      # runtime
+         "The spinlock is held by the second goroutine.\n",            # locks
+         "The meeting was held by the city council on Monday.\n",      # events
+         "Most of the shares are held by two pension funds.\n"],       # assets
+    ),
+    r'\bheld (until|back)\b': (
+        ["The release is held back until the audit.\n",
+         "Every write is held until the review is ruled.\n"],
+        ["The suspect was held until trial.\n",                        # custody
+         "The spinlock is held until the handler returns.\n",          # locks
+         "The signal is held back until the handler returns.\n",       # runtime
+         "Press the button and keep it held until the light blinks.\n",  # press
+         "She held back her tears until the car pulled away.\n",       # tears
+         "He kept his breath held until the diver surfaced.\n"],       # breath
+    ),
+    r'\bheld for\b': (
+        ["The change is held for the owner.\n"],
+        ["He was held for questioning.\n",                             # questioning
+         "The crew was held for ransom off the coast.\n",              # ransom
+         "The lease is held for thirty seconds at most.\n",            # locks
+         "The connection is held for the length of the request.\n",    # runtime
+         "The suspect was held for two days in jail.\n",               # custody
+         "The conference is held for three days each spring.\n",       # events
+         "The same held for the second sample.\n"],                    # was true for
+    ),
+    r'\bheld to\b': (
+        ["Each message is held to the style rules.\n"],
+        ["The board was held to account.\n",
+         "The champion was held to a draw in the final.\n",
+         # review 1, F6: an event held to do something, a bound, a place,
+         # a number, a person's principles
+         "The vote was held to decide the leadership.\n",
+         "The temperature was held to within one degree.\n",
+         "The ceremony was held to honour the veterans.\n",
+         "Costs were held to a minimum.\n",
+         "The poster was held to the wall with tape.\n",
+         "A referendum was held to settle the question.\n",
+         "The match was held to raise money for charity.\n",
+         "Speeds are held to 30 km/h in the town.\n",
+         "He held to his principles throughout.\n",
+         "The meeting was held to discuss the budget.\n"],
+    ),
+    r'\b(pays|paid)\b': (
+        ["Every request pays for the whole file.\n",
+         "That check is paid by every build that runs it.\n"],
+        ["She paid the invoice.\n",                                    # money
+         "He owes interest, so he paid the loan early.\n",             # money
+         "He paid close attention to the logs.\n",                     # attention
+         "Nobody pays attention to the night shift.\n",                # own words
+         "The long week paid off in the end.\n",                       # pay off
+         "They got paid on Friday.\n",                                 # get paid
+         "She paid the plumber in full.\n",                            # review 1, O3
+         "The rent was paid on time.\n"],                              # money paid
+    ),
+    r'\bstay(s|ed)? with (the|its|their|whoever)\b': (
+        ["The final call stays with the lead.\n",
+         "The record stays with whoever opened it.\n"],
+        ["The marker stays with the text around it.\n",                # editor
+         "She stays with the children while their parents travel.\n",  # people
+         "He stayed with their grandparents for the summer.\n"],       # people
+    ),
+    r'\b(owes|owed)\b': (
+        ["A second review is owed.\n",
+         "The draft owes a final proofread.\n"],
+        ["He owes the bank money.\n",                                  # money
+         "The landlord is owed three months of rent.\n"],              # money
+    ),
+    r'\b(rides|riding|rode)\b': (
+        ["The small fix rides the next release.\n"],
+        ["He rode his bike along the river.\n",
+         "She rides a horse on weekends.\n"],
+    ),
+    r'\b(lands|landed)\b': (
+        ["The patch lands after the freeze.\n",
+         "The row landed, so the install can start.\n"],
+        ["The plane landed late.\n",                                   # aircraft
+         "She landed a job at the studio.\n"],                         # landed a job
+    ),
+    r'\breads as\b': (
+        ["An empty file reads as a pass.\n",
+         "The summary reads as little more than a list of commits.\n",   # review 3 O1
+         "An empty config reads as much a pass as a clean run does.\n"],
+        ["The clause reads as follows.\n"],
+    ),
+}
+
+# rule -> idiom sentences a software word elsewhere in the sentence once
+# excused (review 1, F1 to F5; review 2, F1 and F2): each must flag.
+LEDGER_OVERMATCH = {
+    r'\b(lands|landed)\b': [
+        "The control-plane fix lands after the freeze.\n",
+        "The bump in flight lands after the corpus.\n",
+        "The pilot lands next week.\n",
+        "The data plane change landed on main.\n"],
+    r'\b(rides|riding|rode)\b': [
+        "The small fix rides the next release train.\n",
+        "The event-bus patch rides the next release.\n",
+        "The second wave of fixes rides the next tag.\n",
+        "The change lifts the cap and rides the next release.\n"],
+    r'\b(owes|owed)\b': [
+        "The row owes a credit line to the research.\n",
+        "A second review is owed on the ticket.\n",
+        "Each card on the board owes one more pass.\n",
+        # review 2, F1: a payee counts only when it is plainly a person.
+        "The module owes its workers a drain step.\n"],
+    r'\b(pays|paid)\b': [
+        "Every ticket pays for the whole context.\n",
+        "The change pays for itself in the areas of interest.\n",
+        "The hook pays for $PATH lookups on every turn.\n",
+        # review 2, F1: workers and drivers are software words too.
+        "Each request pays for the extra workers.\n",
+        "The patch pays for the slower drivers.\n"],
+    r'\bstay(s|ed)? with (the|its|their|whoever)\b': [
+        "The final call stays with the lead, who edits the text.\n",
+        "The decision stays with the owner, not the characters in the plot.\n"],
+    r'\bheld by\b': [
+        "The key rule is held by a single test.\n",
+        "The decision is held by the owner under load.\n"],
+    r'\bheld for\b': [
+        "The change is held for the owner while the job runs.\n",
+        "The question is held for the owner, a key decision.\n",
+        # review 2, F2: a poll is a runtime's loop, not an event held.
+        "The poll is held for the next tick.\n"],
+    r'\bheld (until|back)\b': [
+        "The row is held until the owner reads the memory file.\n",
+        "The release is held back until the writers sign off.\n",
+        "The deploy is held until the trigger fires.\n"],
+    r'\bheld to\b': [
+        "Each message is held to the voice rules.\n",
+        # review 2, F2: an event counts only when held to do something.
+        "Each match is held to the same budget.\n"],
+    r'\breads as\b': [
+        "An empty gate reads as a pass.\n"],
+}
+
+
+SUGGEST_PATH = os.path.join(HERE, "..", "plugin", "corpus", "suggestions.yaml")
+SUGGEST = rm.load_yaml(SUGGEST_PATH)
+FULL = rm.load_corpus(CORPUS_PATH)
+
+# The phrases made of the hit's own words, which pass (design/41 §2 item 6).
+FIXED_PHRASES = [r'\bheld to (ransom|account)\b', r'\bpa(ys|id) (attention|off)\b',
+                 r'\b(get|gets|got) paid\b', r'\breads as follows\b']
+
+SUGGEST_RULES = {
+    r'\b(no longer held|held (by|for|to|until|back))\b', r'\b(pays|paid)\b',
+    r'\b(owes|owed)\b', r'\b(rides|riding|rode)\b', r'\b(lands|landed)\b',
+    r'\bstay(s|ed)? with (the|its|their|whoever)\b', r'\breads as\b', r'\bcarries\b',
+}
+
+
+def suggest_texts(text):
+    """Each suggest hit's text in one sentence, through the shipped corpus and
+    its sibling, as the scanner sees it."""
+    hits = rm.scan_doc(rm.strip_exempt(text), FULL, [])
+    return [x["text"].lower() for h in hits["suggest"] for x in h["hits"]]
+
+
+def ledger_samples(which):
+    """Every idiom (which=0) or literal (which=1) sample above."""
+    out = [s for pair in LEDGER_IDIOM.values() for s in pair[which]]
+    if which == 0:
+        out += [s for sents in LEDGER_OVERMATCH.values() for s in sents]
+    return out
+
+
+class TestLedgerIdiomSuggestions(unittest.TestCase):
+    """The bookkeeping register (holding, owing, paying, riding, landing) is a
+    reword suggestion in suggestions.yaml: a question per hit, never counted."""
+
+    def category(self):
+        return SUGGEST["categories"]["ledger_idiom"]
+
+    def test_the_file_validates_and_holds_suggest_entries_alone(self):
+        rm.validate_corpus(SUGGEST, SUGGEST_PATH, suggest_only=True)
+
+    def test_the_file_is_at_most_4096_bytes(self):
+        self.assertLessEqual(os.path.getsize(SUGGEST_PATH), 4096)
+
+    def test_the_note_is_at_most_400_bytes(self):
+        note = self.category().get("note") or ""
+        self.assertTrue(note)
+        self.assertLessEqual(len(note.encode("utf-8")), 400)
+
+    def test_the_eight_entries(self):
+        entries = self.category()["entries"]
+        self.assertEqual({e["pattern"] for e in entries}, SUGGEST_RULES)
+        for e in entries:
+            with self.subTest(rule=e["pattern"]):
+                self.assertEqual(e["severity"], "suggest")
+                self.assertNotIn("tier", e)
+                self.assertEqual(e["provenance"], "owner-preference")
+                self.assertTrue(e.get("fix"))
+                self.assertTrue(0 < len(e.get("keep") or "") <= 120)
+
+    def test_patterns_are_re2_safe(self):
+        for e in self.category()["entries"]:
+            for rx in [e["pattern"]] + list(e.get("exceptions") or []):
+                with self.subTest(rx=rx):
+                    self.assertNotIn("(?", rx)
+                    self.assertNotRegex(rx, r"\\[1-9]")
+
+    def test_banned_phrases_holds_no_ledger_idiom(self):
+        self.assertNotIn("ledger_idiom", CORPUS["categories"])
+        sev = {e.get("severity") for c in CORPUS["categories"].values() for e in c["entries"]}
+        self.assertNotIn("suggest", sev)
+
+    def test_every_idiom_sample_is_a_suggest_hit(self):
+        for sentence in ledger_samples(0):
+            with self.subTest(sentence=sentence.strip()):
+                self.assertTrue(suggest_texts(sentence))
+
+    def test_every_literal_sample_is_a_suggest_hit_but_the_fixed_phrases(self):
+        import re
+        fixed = 0
+        for sentence in ledger_samples(1):
+            with self.subTest(sentence=sentence.strip()):
+                if any(re.search(p, sentence, re.I) for p in FIXED_PHRASES):
+                    fixed += 1
+                    self.assertEqual(suggest_texts(sentence), [])
+                else:
+                    self.assertTrue(suggest_texts(sentence))
+        self.assertEqual(fixed, 5)
+
+    def test_no_density_hit_comes_from_these_entries(self):
+        text = "".join(ledger_samples(0) + ledger_samples(1))
+        with_sg = rm.scan_text(rm.strip_exempt(text), FULL, [], 25)
+        without = rm.scan_text(rm.strip_exempt(text), CORPUS, [], 25)
+        for key in ("error_hits", "warn_hits", "density_hits", "density_per_1000_words"):
+            self.assertEqual(with_sg[key], without[key], key)
+        self.assertGreater(with_sg["suggest_hits"], 0)
+
+    def test_an_excused_phrase_excuses_no_other_hit(self):
+        """The refuter's five sentences: an exception excuses only its own span."""
+        for sentence, idiom in (
+                ("The hotfix is held for the release manager, who will be held to account for the slip.\n", "held for"),
+                ("The refactor paid off, and now every session pays for the whole context.\n", "pays"),
+                ("Nobody pays attention to who pays for the extra review.\n", "pays"),
+                ("Contractors get paid monthly, so the cleanup is paid by every session.\n", "paid"),
+                ("The clause reads as follows, and an empty file reads as a pass.\n", "reads as")):
+            with self.subTest(sentence=sentence.strip()):
+                self.assertEqual(suggest_texts(sentence), [idiom])
+
+    def test_no_longer_held_by_counts_once(self):
+        self.assertEqual(suggest_texts("The record is no longer held by the visiting team.\n"),
+                         ["no longer held"])
+
+    def test_the_base_forms_stay_out(self):
+        """"owe", "ride" and "pay" stay out: "a ride home" and "owe you an
+        apology" are ordinary English."""
+        for sentence in ("He gave his friend a ride home.\n", "I owe you an apology.\n",
+                         "We pay the overhead once.\n", "The decoder reads as many bytes as it needs.\n",
+                         "The client reads as much data as the buffer holds.\n",
+                         "The scanner reads as far as the first blank line.\n"):
+            with self.subTest(sentence=sentence.strip()):
+                self.assertEqual(suggest_texts(sentence), [])
+
+
+class TestNarratorReadsSuggestions(unittest.TestCase):
+    """design/41 rn3: the narrator asks the question and reads the file; the
+    description's corpus figure is within 2 KB of what it reads."""
+
+    PLUGIN = os.path.join(HERE, "..", "plugin")
+
+    def read(self, rel):
+        with open(os.path.join(self.PLUGIN, rel), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_agent_asks_the_question_and_loads_the_file(self):
+        agent = " ".join(self.read("agents/respeak.md").split())
+        self.assertIn("can a plain verb say this without losing the meaning, "
+                      "the subject or the precision?", agent)
+        self.assertIn("suggestions.yaml", agent)
+
+    def test_the_skill_reads_the_file_where_it_renders_itself(self):
+        self.assertIn("`corpus/suggestions.yaml`", self.read("skills/respeak/SKILL.md"))
+
+    def test_the_description_names_the_corpus_size(self):
+        import re
+        m = re.search(r"reads about (\d+) KB of style corpus", self.read("agents/respeak.md"))
+        self.assertIsNotNone(m)
+        total = sum(os.path.getsize(os.path.join(self.PLUGIN, "corpus", f)) for f in (
+            "banned-phrases.yaml", "suggestions.yaml", "replacements.yaml",
+            os.path.join("style", "tone-mapping.md")))
+        self.assertLessEqual(abs(total - int(m.group(1)) * 1024), 2048, total)
+
+
 if __name__ == "__main__":
     unittest.main()

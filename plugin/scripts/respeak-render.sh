@@ -346,8 +346,10 @@ while [ "$round" -le "$MAX_ROUNDS" ]; do
   {
     prompt_body
     echo
-    echo "--- previous attempt failed the respeak style gate; rewrite to clear every hit below ---"
-    echo "$gate_report"
+    echo "--- previous attempt failed the respeak style gate; rewrite to clear every error-severity hit below ---"
+    # The suggest block stays out (design/41): a candidate is a question the
+    # narrator already asked, never a hit to clear.
+    printf '%s\n' "$gate_report" | awk '/^suggest: [0-9]/ {f = 1; next} f && /^  / {next} {f = 0; print}'
   } > "$PROMPT_FILE"
 
   round=$next_round

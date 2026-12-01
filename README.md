@@ -65,7 +65,7 @@ The plugin needs no setup per project, and it ships no hooks: nothing runs until
 | `plugin/scripts/respeak-render.sh --mode M --source F --out F [--contract F]` | render with no session, for `make` targets; it measures and retries, exit 0 written, 1 still failing, 2 setup, 4 an account failure |
 | `plugin/scripts/respeak-verify-edit.py BEFORE AFTER` | prove an edit changed prose only: headings, links, fenced code, inline code and numbers byte-identical |
 | `plugin/scripts/respeak-check.sh [--verify REF] [FILE...]` | the style check from committed config, for a make target or CI; exit 0 clean, 1 a block, an error or a changed file, 2 setup |
-| `plugin/scripts/respeak-measure.py FILE --fail-on error` | the scanner: banned phrases, em-dash density, sentence length, in zero tokens |
+| `plugin/scripts/respeak-measure.py FILE --fail-on error` | the scanner: banned phrases, reword suggestions (listed, never counted), em-dash density, sentence length, in zero tokens |
 | `plugin/scripts/respeak-config.sh explain\|resolve\|gate\|validate` | show or check what the layers resolve to |
 
 ## Where the tone comes from
@@ -101,7 +101,7 @@ Each file runs alone in seconds:
 | File | What it pins |
 | --- | --- |
 | `tests/test_measure_gate.py` | the scanner and its budgets |
-| `tests/test_corpus.py` | the shipped banned-phrase rules |
+| `tests/test_corpus.py` | the shipped banned-phrase rules and reword suggestions |
 | `tests/test_verify_edit.py` | the prose-only proof |
 | `tests/test_config_layers.py` | the layers, the key policy, `never_compress` |
 | `tests/test_provider_layer.py` | the optional session provider |
@@ -126,7 +126,7 @@ A confident wrong BLUF is worse than the raw transcript. `never_compress` and th
 
 ## Status
 
-Status: version `0.13.4`, rendered `2026-10-31`, `314` unittest cases and `6` bash suites.
+Status: version `0.14.0`, rendered `2026-10-31`, `351` unittest cases and `6` bash suites.
 
 | Surface | State |
 |---|---|
@@ -156,7 +156,7 @@ plugin/agents/respeak.md   the translator
 plugin/skills/             respeak, include
 plugin/scripts/            resolver, measure, verify-edit, render, check, doctor, include
 plugin/config/             plugin defaults, the include template
-plugin/corpus/             banned phrases, replacements, style maps
+plugin/corpus/             banned phrases, reword suggestions, replacements, style maps
 plugin/docs/               the configuration contract
 scripts/readme-render.sh   make readme: the status line, the render, the stamp
 scripts/readme-fresh.sh    the README freshness check
