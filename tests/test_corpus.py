@@ -499,5 +499,34 @@ class TestLedgerIdiomSuggestions(unittest.TestCase):
                 self.assertEqual(suggest_texts(sentence), [])
 
 
+class TestNarratorReadsSuggestions(unittest.TestCase):
+    """design/41 rn3: the narrator asks the question and reads the file; the
+    description's corpus figure is within 2 KB of what it reads."""
+
+    PLUGIN = os.path.join(HERE, "..", "plugin")
+
+    def read(self, rel):
+        with open(os.path.join(self.PLUGIN, rel), encoding="utf-8") as f:
+            return f.read()
+
+    def test_the_agent_asks_the_question_and_loads_the_file(self):
+        agent = " ".join(self.read("agents/respeak.md").split())
+        self.assertIn("can a plain verb say this without losing the meaning, "
+                      "the subject or the precision?", agent)
+        self.assertIn("suggestions.yaml", agent)
+
+    def test_the_skill_reads_the_file_where_it_renders_itself(self):
+        self.assertIn("`corpus/suggestions.yaml`", self.read("skills/respeak/SKILL.md"))
+
+    def test_the_description_names_the_corpus_size(self):
+        import re
+        m = re.search(r"reads about (\d+) KB of style corpus", self.read("agents/respeak.md"))
+        self.assertIsNotNone(m)
+        total = sum(os.path.getsize(os.path.join(self.PLUGIN, "corpus", f)) for f in (
+            "banned-phrases.yaml", "suggestions.yaml", "replacements.yaml",
+            os.path.join("style", "tone-mapping.md")))
+        self.assertLessEqual(abs(total - int(m.group(1)) * 1024), 2048, total)
+
+
 if __name__ == "__main__":
     unittest.main()

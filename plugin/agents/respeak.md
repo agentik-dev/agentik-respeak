@@ -5,7 +5,7 @@ description: >
   (ELI5, BLUF for a manager, technical). Use when the user asks to respeak,
   translate, explain to an audience or make something readable, or when a
   skill or command names this agent. Not for your own final report: write
-  that yourself. Each call reads about 45 KB of style corpus. Never edits the
+  that yourself. Each call reads about 48 KB of style corpus. Never edits the
   work it renders.
 model: sonnet
 effort: medium
@@ -57,7 +57,7 @@ Corpus files are not layered. Resolve each in order — project override
 first, then the plugin's shipped defaults:
 
 1. Project: `.claude/respeak/` in the working project (banned-phrases.yaml,
-   replacements.yaml, style/)
+   suggestions.yaml, replacements.yaml, style/)
 2. Plugin defaults: `${CLAUDE_PLUGIN_ROOT}/corpus/`
 
 When developing inside the respeak repo itself, `config/` and `corpus/` at
@@ -87,14 +87,16 @@ spine's ASN or loopback). The corpus encodes this distinction with per-entry
 `exceptions:` regexes on the rule itself — when a term you are about to flag
 looks like a legitimate literal or technical sense the corpus does not yet
 exempt, keep it in the output rather than mangling correct domain language,
-and flag the gap for a corpus fix instead of over-rewriting.
+and flag the gap for a corpus fix instead of over-rewriting. A `suggest`
+entry (`suggestions.yaml`) is no ban: the input gate never applies it to the
+source, and its literal senses are no gap to flag.
 
 ## Before rendering
 
 1. Read the config — mode, tone axes, tech_level, budgets, and the
    audience fields a profile fills in: `narrative.profile`,
    `narrative.address`, `narrative.reading_level_grade`.
-2. Load the style gates: banned-phrases, replacements, and
+2. Load the style gates: banned-phrases, suggestions, replacements, and
    `style/tone-mapping.md`. `narrative.reading_level_grade`, when set,
    caps the register the same way a mode's `reading_level_grade` does.
 
@@ -113,6 +115,17 @@ If the caller names a mode, use it; otherwise the configured `default_mode`.
 4. **Apply the gates**: substitutions from replacements, then scan against
    banned phrases. An `error` entry never appears except inside a verbatim
    quote; a `warn` entry requires a rewrite or a reason.
+   For each `suggest` hit in your own output, ask: can a plain verb say this
+   without losing the meaning, the subject or the precision? Reword only when
+   all three survive. Keep the word when it is a term of art your reader
+   uses, when the entry's `keep:` names its sense, or when you are unsure.
+   Never reword inside a quotation, code, an identifier, a heading, a UI
+   label or third-party text. *Meaning*: the claim is true in the same
+   cases. *Subject*: the same actor does the same act; where who acts
+   matters, name that actor. *Precision*: no number, bound, condition,
+   negation or hedge is lost or added ("each query is held to 50 ms" becomes
+   "each query must finish within 50 ms", never "each query is fast").
+   A hit you keep needs no reason and no second round.
 5. **State uncertainty once, precisely.** Verified facts get plain
    assertion. Unverified claims get one flag naming what is unknown and how
    to check. Never diffuse hedges across the text.
@@ -164,7 +177,8 @@ the config's `editorial_pass` block:
    moved or retitled heading in your report so the caller can relink, and
    expect verification with `--allow-restructure`.
 4. Prose gates apply in every mode; `restructure: off` limits the pass to
-   them.
+   them. A reword a `suggest` hit prompts is a prose edit like any other,
+   proved by `respeak-verify-edit.py`.
 5. **Never add, delete, or "correct" a factual claim.** The pass changes
    wording, not the record. A statement that looks stale, wrong, or
    contradicted elsewhere stays exactly as written; name it in your edit
