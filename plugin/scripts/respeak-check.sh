@@ -126,6 +126,19 @@ git_failure() {
 }
 tmp="$(mktemp 2>/dev/null)" || { echo "respeak-check: mktemp failed" >&2; exit 2; }; trap 'rm -f "$tmp" "$tmp.before" "$tmp.cfg"' EXIT
 passed=0; skipped=0; blocked=0; errors=0; missing=0; verified=0; vfailed=0
+suggestions=0; suggest_files=0
+
+# measure's suggest block (design/41): its `suggest: N candidates` line and
+# the indented candidates under it. suggest_block keeps it, no_suggest_block
+# drops it; suggest_count adds a report's candidates to the summary's count.
+suggest_block() { awk '/^suggest: [0-9]/ {f = 1; print; next} f && /^  / {print; next} {f = 0}'; }
+no_suggest_block() { awk '/^ *suggest: [0-9]/ {f = 1; next} f && /^  / {next} {f = 0; print}'; }
+suggest_count() {
+  local n
+  n="$(sed -n 's/^ *suggest: \([0-9][0-9]*\) candidate.*/\1/p' "$1" | head -1)"
+  [ -n "$n" ] || return 0
+  suggestions=$((suggestions + n)); suggest_files=$((suggest_files + 1))
+}
 
 # The committed verdict for one file, its report on stdout. Exit 0 = passed
 # or not Markdown; 2 = blocked; 3 = no verdict; 4 = skipped, not applicable.
@@ -162,7 +175,9 @@ for x in d.get("dropped") or []:
   report="$(bash "$script_dir/respeak-deadline.sh" "$deadline" "$RESPEAK_PY" "$script_dir/respeak-measure.py" "$1" \
     --fail-on "$fail_on" --config "$tmp.cfg" --corpus "$CLAUDE_PLUGIN_ROOT/corpus/banned-phrases.yaml" 2>&1 </dev/null)"
   status=$?
-  if [ "$status" -eq 0 ]; then return 0; fi
+  # A passing file's suggest block (design/41): candidates to read, never a
+  # verdict; the caller prints it under the file's pass line.
+  if [ "$status" -eq 0 ]; then printf '%s\n' "$report" | suggest_block; return 0; fi
   if [ "$status" -eq 1 ]; then
     echo "respeak gate: $1 failed the style gate (fail-on: $fail_on)"
     echo "$report"
@@ -199,13 +214,15 @@ for f in "${files[@]}"; do
     echo "respeak-check: stopped at $f; a git failure spoils every file, not one" >&2
     exit 2
   elif [ "$rc" -eq 2 ]; then
-    blocked=$((blocked + 1)); echo "BLOCKED  $f"; sed 's/^/         /' "$tmp"
+    blocked=$((blocked + 1)); echo "BLOCKED  $f"; suggest_count "$tmp"
+    if [ "$quiet" -eq 1 ]; then no_suggest_block < "$tmp" | sed 's/^/         /'; else sed 's/^/         /' "$tmp"; fi
   elif [ "$rc" -eq 4 ]; then
     skipped=$((skipped + 1)); say "skipped  $f"
   elif [ "$rc" -ne 0 ]; then
     errors=$((errors + 1)); echo "ERROR    $f"; sed 's/^/         /' "$tmp"
   else
-    passed=$((passed + 1)); say "pass     $f"
+    passed=$((passed + 1)); say "pass     $f"; suggest_count "$tmp"
+    [ "$quiet" -eq 1 ] || sed 's/^/         /' "$tmp"
   fi
   [ -n "$ref" ] && verify_one "$f"
 done
@@ -219,5 +236,9 @@ if [ "$counted" -ne "${#files[@]}" ]; then
   echo "respeak-check: counted $counted of ${#files[@]} files; refusing to report" >&2
   exit 2
 fi
-echo "respeak-check: $passed passed, $skipped skipped, $blocked blocked, $errors errors${ref:+; $verified verified, $vfailed changed against $ref}"
+sgline=""
+if [ "$suggestions" -gt 0 ]; then
+  sgline="; $suggestions suggestion$([ "$suggestions" -eq 1 ] || echo s) in $suggest_files file$([ "$suggest_files" -eq 1 ] || echo s)"
+fi
+echo "respeak-check: $passed passed, $skipped skipped, $blocked blocked, $errors errors$sgline${ref:+; $verified verified, $vfailed changed against $ref}"
 [ "$blocked" -eq 0 ] && [ "$errors" -eq 0 ] && [ "$vfailed" -eq 0 ]

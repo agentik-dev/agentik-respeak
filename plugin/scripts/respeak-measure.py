@@ -56,6 +56,19 @@ hit whose surrounding sentence also matches one of the entry's exceptions —
 this is what lets "the spine switch" pass while "the spine of the argument"
 still flags the project-banned metaphor.
 
+`severity: suggest` (design/41, the reword nudge) is a question, never a
+ban: can a plain verb say this without losing the meaning, the subject or
+the precision? Shipped suggest entries live in `suggestions.yaml`, the
+sibling of the corpus given (`X/banned-phrases.yaml` brings
+`X/suggestions.yaml` when it exists), which holds suggest entries alone. A
+suggest hit is listed after the density line with its sentence (at most 12,
+then `and N more`; JSON `suggest_hits` and `detail.suggest`) and is never
+counted: not by --fail-on, a budget, density or the baseline. A suggest
+entry's exception excuses only a hit whose span its own match overlaps, so
+"paid off" in one clause excuses nothing in the next. Its optional `keep:`
+(at most 120 characters) names when the word stays; the narrator reads it,
+the scanner ignores it. `tier: density` on a suggest entry is a setup error.
+
 Per-entry `case_sensitive: true` compiles that entry's pattern (or phrase)
 and its exceptions without re.I, so a rule can flag the placeholder name
 "Lyra" and leave the LYRA pencils brand alone. Matching is case-insensitive
@@ -151,16 +164,45 @@ def sentences(text: str):
                 yield s
 
 
+def sentence_bounds(text: str, start: int, end: int):
+    """The (left, right) slice of sentence_window, for a caller that needs
+    the offsets (a suggest entry's exception tests its span against them)."""
+    left = max((text.rfind(c, 0, start) for c in ".!?"), default=-1)
+    right_candidates = [i for i in (text.find(c, end) for c in ".!?") if i != -1]
+    right = min(right_candidates) if right_candidates else len(text) - 1
+    return left + 1, right + 1
+
+
+SUGGEST_SENTENCE_MAX = 120
+SUGGEST_LIST_MAX = 12
+
+
+def hit_sentence(text: str, start: int, end: int) -> str:
+    """The sentence a suggest hit stands in, for a reader: bounded by .!? or a
+    blank line, whitespace collapsed, at most SUGGEST_SENTENCE_MAX characters
+    (trimmed around the hit, with "..." where cut)."""
+    a, b = sentence_bounds(text, start, end)
+    para_l = text.rfind("\n\n", 0, start)
+    para_r = text.find("\n\n", end)
+    a = max(a, para_l + 2 if para_l != -1 else 0)
+    b = min(b, para_r if para_r != -1 else len(text))
+    s = " ".join(text[a:b].split())
+    if len(s) <= SUGGEST_SENTENCE_MAX:
+        return s
+    k = max(0, s.lower().find(" ".join(text[start:end].split()).lower()))
+    room = SUGGEST_SENTENCE_MAX - 6
+    lo = max(0, min(k - 40, len(s) - room))
+    return ("..." if lo else "") + s[lo:lo + room] + ("..." if lo + room < len(s) else "")
+
+
 def sentence_window(text: str, start: int, end: int) -> str:
     """Cheap, local approximation of "the sentence containing text[start:end]",
     used only to test an entry's `exceptions:` regexes against local context.
     Not a real sentence tokenizer — bounded by the nearest .!? on either
     side (or the string edges), which is enough for short exception regexes
     like literal networking terms next to a banned metaphor phrase."""
-    left = max((text.rfind(c, 0, start) for c in ".!?"), default=-1)
-    right_candidates = [i for i in (text.find(c, end) for c in ".!?") if i != -1]
-    right = min(right_candidates) if right_candidates else len(text) - 1
-    return text[left + 1:right + 1]
+    a, b = sentence_bounds(text, start, end)
+    return text[a:b]
 
 
 def load_yaml(path):
@@ -192,8 +234,12 @@ def entry_flags(entry):
     return re.M if entry.get("case_sensitive") else re.I | re.M
 
 
-def validate_corpus(corpus, path):
-    """Raise SetupError unless the corpus has the shape scan_doc needs."""
+SUGGESTIONS_FILE = "suggestions.yaml"
+
+
+def validate_corpus(corpus, path, suggest_only=False):
+    """Raise SetupError unless the corpus has the shape scan_doc needs. In
+    suggestions.yaml (suggest_only) every entry must be `severity: suggest`."""
     cats = corpus.get("categories") if isinstance(corpus, dict) else None
     if not isinstance(cats, dict):
         raise SetupError(f"{path}: corpus has no 'categories' mapping")
@@ -204,8 +250,16 @@ def validate_corpus(corpus, path):
         for i, e in enumerate(entries):
             if not isinstance(e, dict) or not (e.get("pattern") or e.get("phrase")):
                 raise SetupError(f"{path}: {cat}[{i}] needs a 'pattern' or 'phrase'")
-            if e.get("severity") not in ("error", "warn", None):
-                raise SetupError(f"{path}: {cat}[{i}] severity {e.get('severity')!r} is not error/warn")
+            if suggest_only and e.get("severity") != "suggest":
+                raise SetupError(f"{path}: {cat}[{i}] severity {e.get('severity')!r}: "
+                                 f"{SUGGESTIONS_FILE} holds suggest entries only")
+            if e.get("severity") not in ("error", "warn", "suggest", None):
+                raise SetupError(f"{path}: {cat}[{i}] severity {e.get('severity')!r} is not error/warn/suggest")
+            if e.get("severity") == "suggest" and e.get("tier") == "density":
+                raise SetupError(f"{path}: {cat}[{i}] tier: density on a suggest entry; "
+                                 "a suggestion is never counted, so it takes no tier")
+            if "keep" in e and not (isinstance(e["keep"], str) and len(e["keep"]) <= 120):
+                raise SetupError(f"{path}: {cat}[{i}] keep: must be text of at most 120 characters")
             if "case_sensitive" in e and not isinstance(e["case_sensitive"], bool):
                 raise SetupError(f"{path}: {cat}[{i}] case_sensitive {e['case_sensitive']!r} is not true/false")
             flags = entry_flags(e)
@@ -222,11 +276,48 @@ def validate_corpus(corpus, path):
                     raise SetupError(f"{path}: {cat}[{i}] exception {x!r}: {exc}")
 
 
+def load_corpus(path):
+    """The corpus at `path`, validated, with its sibling suggestions.yaml
+    merged in when one exists. A category named in both keeps both files'
+    entries."""
+    corpus = load_yaml(path)
+    validate_corpus(corpus, path)
+    sibling = os.path.join(os.path.dirname(os.path.abspath(path)), SUGGESTIONS_FILE)
+    if os.path.abspath(path) == sibling or not os.path.exists(sibling):
+        return corpus
+    extra = load_yaml(sibling)
+    validate_corpus(extra, sibling, suggest_only=True)
+    cats = corpus["categories"]
+    for cat, cdef in extra["categories"].items():
+        if cat in cats:
+            cats[cat] = dict(cats[cat], entries=list(cats[cat]["entries"]) + list(cdef["entries"]))
+        else:
+            cats[cat] = cdef
+    return corpus
+
+
+def excused(e, exc_res, text, m):
+    """Whether one of the entry's exceptions excuses the hit `m`. warn and
+    error entries keep the sentence rule: an exception anywhere in the hit's
+    sentence excuses it. A suggest entry's exception excuses the hit only
+    where its own match overlaps the hit's span (design/41 §2 item 6)."""
+    a, b = sentence_bounds(text, m.start(), m.end())
+    window = text[a:b]
+    if e.get("severity") != "suggest":
+        return any(r.search(window) for r in exc_res)
+    for r in exc_res:
+        for x in r.finditer(window):
+            if a + x.start() < m.end() and a + x.end() > m.start():
+                return True
+    return False
+
+
 def scan_doc(text: str, corpus, allow_regexes):
-    """Return {"error": [...], "warn": [...], "density": [...]} hit buckets,
-    honoring gate.allow (skip the rule entirely) and the entry's own
-    exceptions: (skip a match whose surrounding sentence also matches)."""
-    hits = {"error": [], "warn": [], "density": []}
+    """Return {"error": [...], "warn": [...], "density": [...], "suggest": [...]}
+    hit buckets, honoring gate.allow (skip the rule entirely) and the entry's
+    own exceptions: (skip a match the exception excuses; see excused()). A
+    suggest rule's bucket entry also lists each hit's text and sentence."""
+    hits = {"error": [], "warn": [], "density": [], "suggest": []}
     for cat, cdef in corpus["categories"].items():
         for e in cdef["entries"]:
             if allow_regexes and allowed_by_gate(e, allow_regexes):
@@ -235,20 +326,26 @@ def scan_doc(text: str, corpus, allow_regexes):
             flags = entry_flags(e)
             exc_res = [re.compile(x, flags) for x in e.get("exceptions", [])]
             count = 0
+            found = []
             for m in re.finditer(pat, text, flags):
-                if exc_res:
-                    window = sentence_window(text, m.start(), m.end())
-                    if any(r.search(window) for r in exc_res):
-                        continue
+                if exc_res and excused(e, exc_res, text, m):
+                    continue
                 count += 1
+                if e.get("severity") == "suggest":
+                    found.append({"text": " ".join(m.group(0).split()),
+                                  "sentence": hit_sentence(text, m.start(), m.end())})
             if not count:
                 continue
             bucket = "density" if e.get("tier") == "density" else e["severity"]
-            hits[bucket].append({
+            hit = {
                 "category": cat,
                 "rule": e.get("pattern", e.get("phrase")),
                 "count": count,
-            })
+            }
+            if bucket == "suggest":
+                hit["fix"] = e.get("fix") or ""
+                hit["hits"] = found
+            hits[bucket].append(hit)
     return hits
 
 
@@ -324,6 +421,7 @@ def scan_text(text, corpus, allow_regexes, max_sentence_words):
         "warn_hits": sum(h["count"] for h in hits["warn"]),
         "density_hits": sum(h["count"] for h in hits["density"]),
         "density_per_1000_words": round(1000 * sum(h["count"] for h in hits["density"]) / words, 1) if words else 0,
+        "suggest_hits": sum(h["count"] for h in hits["suggest"]),
         "detail": hits,
     }
 
@@ -383,6 +481,21 @@ def result_level(result) -> str:
     return "none"
 
 
+def print_suggestions(result):
+    """The suggest block: nothing when there is no candidate, else a count, at
+    most SUGGEST_LIST_MAX candidates with their sentences, and `and N more`."""
+    found = [(h, x) for h in result["detail"].get("suggest") or [] for x in h["hits"]]
+    if not found:
+        return
+    n = len(found)
+    print(f"suggest: {n} candidate{'' if n == 1 else 's'}, never counted (can a plain verb say it?)")
+    for h, x in found[:SUGGEST_LIST_MAX]:
+        fix = f" -> {h['fix']}" if h.get("fix") else ""
+        print(f"  [{h['category']}] {x['text']}: \"{x['sentence']}\"{fix}")
+    if n > SUGGEST_LIST_MAX:
+        print(f"  and {n - SUGGEST_LIST_MAX} more")
+
+
 def print_result(result, max_sentence_words):
     over_key = f"sentences_over_{max_sentence_words}"
     print(f"{result['doc']}: {result['words']} words, {result['sentences']} sentences "
@@ -398,6 +511,7 @@ def print_result(result, max_sentence_words):
             if "baseline" in result:
                 tag = f"  [new {h['introduced']}, pre-existing {min(h['count'], h['baseline'])}]"
             print(f"  {h['count']:3d}  [{h['category']}] {h['rule']}{tag}")
+    print_suggestions(result)
     print("budgets:")
     for name, b in result["budgets"].items():
         tag = ""
@@ -448,8 +562,7 @@ def main():
     # turn a broken corpus into a blocked file. Printing
     # sits inside the same guard for the same reason.
     try:
-        corpus = load_yaml(corpus_path)
-        validate_corpus(corpus, corpus_path)
+        corpus = load_corpus(corpus_path)
         config = load_yaml(args.config) if args.config else None
         if config is not None and not isinstance(config, dict):
             raise SetupError(f"{args.config}: top level is not a mapping")

@@ -496,3 +496,213 @@ class StdinAndEncoding(unittest.TestCase):
                                capture_output=True, text=True, env=dict(os.environ, PYTHONIOENCODING=enc))
             self.assertEqual(r.returncode, 0, "%s: %s" % (enc, r.stderr))
             self.assertNotIn("Traceback", r.stderr)
+
+
+# design/41 (the reword nudge): a third severity, `suggest`, in a sibling
+# file. A suggest hit is a question for the narrator, never counted.
+SG_BANNED = """version: 1
+categories:
+  fixture:
+    entries:
+      - phrase: "load-bearing"
+        severity: error
+        fix: "say what depends on it"
+      - phrase: "leverages"
+        severity: warn
+        fix: "uses"
+      - phrase: "robust"
+        severity: warn
+        tier: density
+        fix: "name the property"
+"""
+
+SG_SUGGEST = """version: 1
+categories:
+  ledger_idiom:
+    entries:
+      - pattern: '\\b(no longer held|held (by|for|to|until|back))\\b'
+        severity: suggest
+        fix: '"waits for" or "belongs to"'
+        keep: 'a lock or a runtime hold; custody; an event'
+        provenance: owner-preference
+        exceptions:
+          - '\\bheld to (ransom|account)\\b'
+      - pattern: '\\b(pays|paid)\\b'
+        severity: suggest
+        fix: '"costs"'
+        provenance: owner-preference
+        exceptions:
+          - '\\bpa(ys|id) (attention|off)\\b'
+          - '\\b(get|gets|got) paid\\b'
+      - pattern: '\\breads as\\b'
+        severity: suggest
+        fix: '"counts as"'
+        provenance: owner-preference
+        exceptions:
+          - '\\breads as follows\\b'
+"""
+
+# The refuter's five leak sentences: each holds an excused phrase and an
+# idiom of the same entry. (sentence, the idiom's text, the excused text)
+SG_LEAKS = [
+    ("The hotfix is held for the release manager, who will be held to account for the slip.\n",
+     "held for", "held to"),
+    ("The refactor paid off, and now every session pays for the whole context.\n",
+     "pays", "paid"),
+    ("Nobody pays attention to who pays for the extra review.\n", "pays", None),
+    ("Contractors get paid monthly, so the cleanup is paid by every session.\n", "paid", None),
+    ("The clause reads as follows, and an empty file reads as a pass.\n", "reads as", None),
+]
+
+
+class TestSuggestSeverity(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.bare = tempfile.mkdtemp()
+        for d in (self.dir, self.bare):
+            with open(os.path.join(d, "banned-phrases.yaml"), "w") as f:
+                f.write(SG_BANNED)
+        with open(os.path.join(self.dir, "suggestions.yaml"), "w") as f:
+            f.write(SG_SUGGEST)
+        self.corpus = os.path.join(self.dir, "banned-phrases.yaml")
+        self.bare_corpus = os.path.join(self.bare, "banned-phrases.yaml")
+        self.tmps = []
+
+    def tearDown(self):
+        import shutil
+        shutil.rmtree(self.dir); shutil.rmtree(self.bare)
+        for p in self.tmps:
+            os.unlink(p)
+
+    def doc(self, text):
+        p = write_tmp(text); self.tmps.append(p); return p
+
+    def loaded(self):
+        return rm.load_corpus(self.corpus)
+
+    def suggest(self, text):
+        return rm.scan_doc(rm.strip_exempt(text), self.loaded(), [])["suggest"]
+
+    def test_the_sibling_file_loads(self):
+        cats = self.loaded()["categories"]
+        sev = {e["severity"] for c in cats.values() for e in c["entries"]}
+        self.assertIn("suggest", sev)
+        self.assertNotIn("suggest", {e.get("severity") for c in rm.load_corpus(self.bare_corpus)["categories"].values()
+                                     for e in c["entries"]})
+
+    def test_a_leak_sentence_gives_its_suggest_hit(self):
+        """The refuter's F1: an exception excuses only a hit it overlaps."""
+        for sentence, idiom, excused in SG_LEAKS:
+            with self.subTest(sentence=sentence.strip()):
+                hits = [x for h in self.suggest(sentence) for x in h["hits"]]
+                texts = [x["text"].lower() for x in hits]
+                self.assertEqual(texts, [idiom])
+                if excused:
+                    self.assertNotIn(excused, texts)
+
+    def test_the_excused_phrase_alone_passes(self):
+        for sentence in ("The owner will be held to account.\n", "The refactor paid off.\n",
+                         "Nobody pays attention.\n", "Contractors get paid monthly.\n",
+                         "The clause reads as follows.\n"):
+            with self.subTest(sentence=sentence.strip()):
+                self.assertEqual(self.suggest(sentence), [])
+
+    def test_a_warn_exception_keeps_the_sentence_rule(self):
+        corpus = {"categories": {"c": {"entries": [
+            {"phrase": "the spine", "severity": "warn", "exceptions": [r"\bswitch\b"]}]}}}
+        hits = rm.scan_doc("The spine carries traffic to every leaf switch.\n", corpus, [])
+        self.assertEqual(hits["warn"], [])
+
+    def test_suggest_only_text_passes_every_fail_on(self):
+        p = self.doc("The hotfix is held for the release manager. The fix reads as a pass.\n")
+        for level in ("warn", "error"):
+            with self.subTest(level=level):
+                r = run_measure([p, "--corpus", self.corpus, "--fail-on", level])
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_counts_and_budgets_ignore_suggestions(self):
+        text = ("The hotfix is held for the release manager, a robust plan. "
+                "Each session pays for the context. It reads as a pass.\n") * 3
+        p = self.doc(text)
+        with_sg = json.loads(run_measure([p, "--corpus", self.corpus, "--json"]).stdout)[0]
+        without = json.loads(run_measure([p, "--corpus", self.bare_corpus, "--json"]).stdout)[0]
+        self.assertEqual(with_sg["suggest_hits"], 9)
+        for key in ("error_hits", "warn_hits", "density_hits", "density_per_1000_words",
+                    "budgets", "budget_failures"):
+            self.assertEqual(with_sg[key], without[key], key)
+        self.assertEqual(without["suggest_hits"], 0)
+
+    def test_the_baseline_never_counts_suggestions(self):
+        base = self.doc("Plain text.\n")
+        p = self.doc("The hotfix is held for the release manager.\n")
+        r = run_measure([p, "--corpus", self.corpus, "--baseline", base, "--fail-on", "warn"])
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_fail_on_suggest_is_a_usage_error(self):
+        r = run_measure([self.doc("Plain text.\n"), "--corpus", self.corpus, "--fail-on", "suggest"])
+        self.assertEqual(r.returncode, 2, r.stderr)
+
+    def test_report_and_json_give_each_hit_its_sentence(self):
+        p = self.doc("The hotfix is held for the release manager.\n")
+        r = run_measure([p, "--corpus", self.corpus])
+        self.assertIn("suggest: 1 candidate, never counted (can a plain verb say it?)", r.stdout)
+        self.assertIn('[ledger_idiom] held for: "The hotfix is held for the release manager." '
+                      '-> "waits for" or "belongs to"', r.stdout)
+        lines = r.stdout.splitlines()
+        self.assertLess(lines.index("density: 0 hits across 0 rules"),
+                        [i for i, l in enumerate(lines) if l.startswith("suggest:")][0])
+        j = json.loads(run_measure([p, "--corpus", self.corpus, "--json"]).stdout)[0]
+        self.assertEqual(j["suggest_hits"], 1)
+        hit = j["detail"]["suggest"][0]["hits"][0]
+        self.assertEqual(hit["sentence"], "The hotfix is held for the release manager.")
+
+    def test_a_long_sentence_is_trimmed_and_the_list_stops_at_12(self):
+        long = "The hotfix is held for " + "the very patient release manager " * 8 + ".\n"
+        p = self.doc(long * 15)
+        r = run_measure([p, "--corpus", self.corpus])
+        cands = [l for l in r.stdout.splitlines() if l.startswith("  [ledger_idiom]")]
+        self.assertEqual(len(cands), 12)
+        self.assertIn("  and 3 more", r.stdout)
+        j = json.loads(run_measure([p, "--corpus", self.corpus, "--json"]).stdout)[0]
+        self.assertLessEqual(max(len(x["sentence"]) for x in j["detail"]["suggest"][0]["hits"]), 120)
+
+    def test_no_suggestion_prints_no_suggest_line(self):
+        r = run_measure([self.doc("Plain text here.\n"), "--corpus", self.corpus])
+        self.assertNotIn("suggest", r.stdout)
+
+    def test_gate_allow_skips_a_suggest_rule(self):
+        p = self.doc("The hotfix is held for the release manager.\n")
+        cfg = write_tmp("gate:\n  allow:\n    - 'held'\n", suffix=".yaml"); self.tmps.append(cfg)
+        j = json.loads(run_measure([p, "--corpus", self.corpus, "--config", cfg, "--json"]).stdout)[0]
+        self.assertEqual(j["suggest_hits"], 0)
+
+    def bad_sibling(self, text):
+        with open(os.path.join(self.dir, "suggestions.yaml"), "w") as f:
+            f.write(text)
+        return run_measure([self.doc("Plain text.\n"), "--corpus", self.corpus])
+
+    def test_a_density_suggest_entry_is_a_setup_error(self):
+        r = self.bad_sibling(SG_SUGGEST.replace("severity: suggest\n        fix: '\"costs\"'",
+                                                "severity: suggest\n        tier: density\n        fix: '\"costs\"'"))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("density", r.stderr)
+
+    def test_a_warn_entry_in_suggestions_is_a_setup_error(self):
+        r = self.bad_sibling(SG_SUGGEST.replace("severity: suggest", "severity: warn", 1))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+        self.assertIn("suggestions.yaml", r.stderr)
+
+    def test_an_entry_without_severity_in_suggestions_is_a_setup_error(self):
+        r = self.bad_sibling(SG_SUGGEST.replace("        severity: suggest\n", "", 1))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_a_keep_over_120_characters_is_a_setup_error(self):
+        r = self.bad_sibling(SG_SUGGEST.replace("a lock or a runtime hold; custody; an event", "x" * 121))
+        self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
+
+    def test_a_same_named_category_keeps_both_files_entries(self):
+        with open(os.path.join(self.dir, "suggestions.yaml"), "w") as f:
+            f.write(SG_SUGGEST.replace("ledger_idiom:", "fixture:"))
+        p = self.doc("This design is load-bearing; the fix is held for the owner.\n")
+        j = json.loads(run_measure([p, "--corpus", self.corpus, "--json"]).stdout)[0]
+        self.assertEqual((j["error_hits"], j["suggest_hits"]), (1, 1))
