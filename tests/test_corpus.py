@@ -234,7 +234,9 @@ class TestCaseSensitiveStockNames(unittest.TestCase):
 # it" and "stays with the" on 2026-12-01; research/sources/ledger-idiom.md
 # measured them and their kin and gives these eleven. The first idiom line
 # of each is that file's invented sample; the literal lines cover each of
-# the entry's exception lists, one or more lines per list.
+# the entry's exception lists, one or more lines per list. Each exception
+# names the phrase it excuses (the subject before the verb, or its object),
+# so a word elsewhere in the sentence excuses nothing (LEDGER_OVERMATCH).
 LEDGER_IDIOM = {
     r'\bno longer held\b': (
         ["The review is no longer held.\n",
@@ -273,16 +275,30 @@ LEDGER_IDIOM = {
     r'\bheld to\b': (
         ["Each message is held to the style rules.\n"],
         ["The board was held to account.\n",
-         "The champion was held to a draw in the final.\n"],
+         "The champion was held to a draw in the final.\n",
+         # review 1, F6: an event held to do something, a bound, a place,
+         # a number, a person's principles
+         "The vote was held to decide the leadership.\n",
+         "The temperature was held to within one degree.\n",
+         "The ceremony was held to honour the veterans.\n",
+         "Costs were held to a minimum.\n",
+         "The poster was held to the wall with tape.\n",
+         "A referendum was held to settle the question.\n",
+         "The match was held to raise money for charity.\n",
+         "Speeds are held to 30 km/h in the town.\n",
+         "He held to his principles throughout.\n",
+         "The meeting was held to discuss the budget.\n"],
     ),
     r'\b(pays|paid)\b': (
         ["Every request pays for the whole file.\n",
-         "An entry in the file is paid every turn, so it must change behaviour.\n"],
+         "That check is paid by every build that runs it.\n"],
         ["She paid the invoice.\n",                                    # money
-         "He owes interest, so he paid the loan early.\n",             # money, A2 kin
+         "He owes interest, so he paid the loan early.\n",             # money
          "He paid close attention to the logs.\n",                     # attention
          "The long week paid off in the end.\n",                       # pay off
-         "They got paid on Friday.\n"],                                # get paid
+         "They got paid on Friday.\n",                                 # get paid
+         "She paid the plumber in full.\n",                            # review 1, O3
+         "The rent was paid on time.\n"],                              # money paid
     ),
     r'\bstay(s|ed)? with (the|its|their|whoever)\b': (
         ["The final call stays with the lead.\n",
@@ -291,15 +307,16 @@ LEDGER_IDIOM = {
          "She stays with the children while their parents travel.\n",  # people
          "He stayed with their grandparents for the summer.\n"],       # people
     ),
-    r'\b(owes?|owed)\b': (
+    r'\b(owes|owed)\b': (
         ["A second review is owed.\n",
-         "The coordinator owes one more pass.\n"],
-        ["He owes the bank money.\n"],                                 # money
+         "The draft owes a final proofread.\n"],
+        ["He owes the bank money.\n",                                  # money
+         "The landlord is owed three months of rent.\n"],              # money
     ),
-    r'\b(rides?|riding|rode)\b': (
+    r'\b(rides|riding|rode)\b': (
         ["The small fix rides the next release.\n"],
-        ["She rides the train to work.\n",
-         "He rode his bike along the river.\n"],
+        ["He rode his bike along the river.\n",
+         "She rides a horse on weekends.\n"],
     ),
     r'\b(lands|landed)\b': (
         ["The patch lands after the freeze.\n",
@@ -311,6 +328,46 @@ LEDGER_IDIOM = {
         ["An empty file reads as a pass.\n"],
         ["The clause reads as follows.\n"],
     ),
+}
+
+# rule -> idiom sentences a software word elsewhere in the sentence once
+# excused (review 1, F1 to F5): each must flag.
+LEDGER_OVERMATCH = {
+    r'\b(lands|landed)\b': [
+        "The control-plane fix lands after the freeze.\n",
+        "The bump in flight lands after the corpus.\n",
+        "The pilot lands next week.\n",
+        "The data plane change landed on main.\n"],
+    r'\b(rides|riding|rode)\b': [
+        "The small fix rides the next release train.\n",
+        "The event-bus patch rides the next release.\n",
+        "The second wave of fixes rides the next tag.\n",
+        "The change lifts the cap and rides the next release.\n"],
+    r'\b(owes|owed)\b': [
+        "The row owes a credit line to the research.\n",
+        "A second review is owed on the ticket.\n",
+        "Each card on the board owes one more pass.\n"],
+    r'\b(pays|paid)\b': [
+        "Every ticket pays for the whole context.\n",
+        "The change pays for itself in the areas of interest.\n",
+        "The hook pays for $PATH lookups on every turn.\n"],
+    r'\bstay(s|ed)? with (the|its|their|whoever)\b': [
+        "The final call stays with the lead, who edits the text.\n",
+        "The decision stays with the owner, not the characters in the plot.\n"],
+    r'\bheld by\b': [
+        "The key rule is held by a single test.\n",
+        "The decision is held by the owner under load.\n"],
+    r'\bheld for\b': [
+        "The change is held for the owner while the job runs.\n",
+        "The question is held for the owner, a key decision.\n"],
+    r'\bheld (until|back)\b': [
+        "The row is held until the owner reads the memory file.\n",
+        "The release is held back until the writers sign off.\n",
+        "The deploy is held until the trigger fires.\n"],
+    r'\bheld to\b': [
+        "Each message is held to the voice rules.\n"],
+    r'\breads as\b': [
+        "An empty gate reads as a pass.\n"],
 }
 
 
@@ -407,6 +464,33 @@ class TestLedgerIdiom(unittest.TestCase):
         note = self.category()["note"]
         self.assertIn("copula", note)
         self.assertIn("style verbs", note)
+
+
+    def test_a_software_word_elsewhere_excuses_nothing(self):
+        """Review 1, F1 to F5: each exception names the phrase it excuses."""
+        for rule, sentences in LEDGER_OVERMATCH.items():
+            for sentence in sentences:
+                with self.subTest(rule=rule, sentence=sentence.strip()):
+                    self.assertIn(rule, rules_hit(sentence))
+
+    def test_no_longer_held_by_counts_once(self):
+        """Review 1, F7: one phrase, one hit against the density budget."""
+        for sentence in ("The view is no longer held by most critics.\n",
+                         "The record is no longer held by the Soviet team.\n"):
+            with self.subTest(sentence=sentence.strip()):
+                hit = rules_hit(sentence)
+                self.assertIn(r'\bno longer held\b', hit)
+                self.assertNotIn(r'\bheld by\b', hit)
+
+    def test_the_base_forms_stay_out(self):
+        """Review 1, O4: "owe" and "ride" stay out, as "pay" does: the noun
+        "a ride" and "owe you an apology" are ordinary English."""
+        ledger = {e["pattern"] for e in self.category()["entries"]}
+        for sentence in ("He gave his friend a ride home.\n",
+                         "I owe you an apology.\n",
+                         "We pay the overhead once.\n"):
+            with self.subTest(sentence=sentence.strip()):
+                self.assertEqual(rules_hit(sentence) & ledger, set())
 
 
 if __name__ == "__main__":
