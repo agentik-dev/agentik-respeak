@@ -230,13 +230,11 @@ class TestCaseSensitiveStockNames(unittest.TestCase):
 
 
 # rule -> (sentences in the ledger idiom, sentences whose sense is literal).
-# The owner asked for "no longer held", "held by", "held until", "pays for
-# it" and "stays with the" on 2026-12-01; research/sources/ledger-idiom.md
-# measured them and their kin and gives these eleven. The first idiom line
-# of each is that file's invented sample; the literal lines cover each of
-# the entry's exception lists, one or more lines per list. Each exception
-# names the phrase it excuses (the subject before the verb, or its object),
-# so a word elsewhere in the sentence excuses nothing (LEDGER_OVERMATCH).
+# The rules are the eleven the category had as density warns; since
+# design/41 the register is eight reword suggestions in suggestions.yaml
+# (TestLedgerIdiomSuggestions), where every idiom and every literal sample
+# but the fixed phrases is a candidate: telling the senses apart is the
+# narrator's question, not a word list's. All sentences are invented.
 LEDGER_IDIOM = {
     r'\bno longer held\b': (
         ["The review is no longer held.\n",
@@ -295,6 +293,7 @@ LEDGER_IDIOM = {
         ["She paid the invoice.\n",                                    # money
          "He owes interest, so he paid the loan early.\n",             # money
          "He paid close attention to the logs.\n",                     # attention
+         "Nobody pays attention to the night shift.\n",                # own words
          "The long week paid off in the end.\n",                       # pay off
          "They got paid on Friday.\n",                                 # get paid
          "She paid the plumber in full.\n",                            # review 1, O3
@@ -380,126 +379,124 @@ LEDGER_OVERMATCH = {
 }
 
 
-class TestLedgerIdiom(unittest.TestCase):
-    """The bookkeeping register (holding, owing, paying, riding, landing)
-    flags at density as possibly overused, and its literal senses pass."""
+SUGGEST_PATH = os.path.join(HERE, "..", "plugin", "corpus", "suggestions.yaml")
+SUGGEST = rm.load_yaml(SUGGEST_PATH)
+FULL = rm.load_corpus(CORPUS_PATH)
+
+# The phrases made of the hit's own words, which pass (design/41 §2 item 6).
+FIXED_PHRASES = [r'\bheld to (ransom|account)\b', r'\bpa(ys|id) (attention|off)\b',
+                 r'\b(get|gets|got) paid\b', r'\breads as follows\b']
+
+SUGGEST_RULES = {
+    r'\b(no longer held|held (by|for|to|until|back))\b', r'\b(pays|paid)\b',
+    r'\b(owes|owed)\b', r'\b(rides|riding|rode)\b', r'\b(lands|landed)\b',
+    r'\bstay(s|ed)? with (the|its|their|whoever)\b', r'\breads as\b', r'\bcarries\b',
+}
+
+
+def suggest_texts(text):
+    """Each suggest hit's text in one sentence, through the shipped corpus and
+    its sibling, as the scanner sees it."""
+    hits = rm.scan_doc(rm.strip_exempt(text), FULL, [])
+    return [x["text"].lower() for h in hits["suggest"] for x in h["hits"]]
+
+
+def ledger_samples(which):
+    """Every idiom (which=0) or literal (which=1) sample above."""
+    out = [s for pair in LEDGER_IDIOM.values() for s in pair[which]]
+    if which == 0:
+        out += [s for sents in LEDGER_OVERMATCH.values() for s in sents]
+    return out
+
+
+class TestLedgerIdiomSuggestions(unittest.TestCase):
+    """The bookkeeping register (holding, owing, paying, riding, landing) is a
+    reword suggestion in suggestions.yaml: a question per hit, never counted."""
 
     def category(self):
-        cats = CORPUS["categories"]
-        self.assertIn("ledger_idiom", cats)
-        return cats["ledger_idiom"]
+        return SUGGEST["categories"]["ledger_idiom"]
 
-    def test_the_category_loads_with_the_schema(self):
-        rm.validate_corpus(CORPUS, CORPUS_PATH)
-        cat = self.category()
-        self.assertTrue(cat.get("note"))
-        rules = [e.get("pattern") or e.get("phrase") for e in cat["entries"]]
-        self.assertEqual(sorted(rules), sorted(LEDGER_IDIOM))
+    def test_the_file_validates_and_holds_suggest_entries_alone(self):
+        rm.validate_corpus(SUGGEST, SUGGEST_PATH, suggest_only=True)
 
-    def test_each_entry_is_a_density_warn_of_the_owner(self):
-        for e in self.category()["entries"]:
-            with self.subTest(rule=e.get("pattern")):
-                self.assertEqual(e.get("severity"), "warn")
-                self.assertEqual(e.get("tier"), "density")
-                self.assertEqual(e.get("provenance"), "owner-preference")
+    def test_the_file_is_at_most_4096_bytes(self):
+        self.assertLessEqual(os.path.getsize(SUGGEST_PATH), 4096)
+
+    def test_the_note_is_at_most_400_bytes(self):
+        note = self.category().get("note") or ""
+        self.assertTrue(note)
+        self.assertLessEqual(len(note.encode("utf-8")), 400)
+
+    def test_the_eight_entries(self):
+        entries = self.category()["entries"]
+        self.assertEqual({e["pattern"] for e in entries}, SUGGEST_RULES)
+        for e in entries:
+            with self.subTest(rule=e["pattern"]):
+                self.assertEqual(e["severity"], "suggest")
+                self.assertNotIn("tier", e)
+                self.assertEqual(e["provenance"], "owner-preference")
                 self.assertTrue(e.get("fix"))
+                self.assertTrue(0 < len(e.get("keep") or "") <= 120)
 
     def test_patterns_are_re2_safe(self):
-        """No lookaround and no backreference, as the file's header asks."""
         for e in self.category()["entries"]:
-            for rx in [e.get("pattern", "")] + list(e.get("exceptions") or []):
-                with self.subTest(regex=rx):
-                    for bad in ("(?=", "(?!", "(?<=", "(?<!", "(?P=", "\\1", "\\2"):
-                        self.assertNotIn(bad, rx)
+            for rx in [e["pattern"]] + list(e.get("exceptions") or []):
+                with self.subTest(rx=rx):
+                    self.assertNotIn("(?", rx)
+                    self.assertNotRegex(rx, r"\\[1-9]")
 
-    def test_the_idiom_flags(self):
-        for rule, (idioms, _) in LEDGER_IDIOM.items():
-            for sentence in idioms:
-                with self.subTest(rule=rule, sentence=sentence.strip()):
-                    self.assertIn(rule, rules_hit(sentence))
+    def test_banned_phrases_holds_no_ledger_idiom(self):
+        self.assertNotIn("ledger_idiom", CORPUS["categories"])
+        sev = {e.get("severity") for c in CORPUS["categories"].values() for e in c["entries"]}
+        self.assertNotIn("suggest", sev)
 
-    def test_the_literal_sense_passes(self):
-        for rule, (_, literals) in LEDGER_IDIOM.items():
-            for sentence in literals:
-                with self.subTest(rule=rule, sentence=sentence.strip()):
-                    self.assertNotIn(rule, rules_hit(sentence))
+    def test_every_idiom_sample_is_a_suggest_hit(self):
+        for sentence in ledger_samples(0):
+            with self.subTest(sentence=sentence.strip()):
+                self.assertTrue(suggest_texts(sentence))
 
-    def test_a_hit_counts_at_density_not_per_hit(self):
-        text = rm.strip_exempt(LEDGER_IDIOM[r'\bheld by\b'][0][0])
-        hits = rm.scan_doc(text, CORPUS, [])
-        self.assertIn(r'\bheld by\b', {h["rule"] for h in hits["density"]})
-        self.assertNotIn(r'\bheld by\b', {h["rule"] for h in hits["warn"]})
+    def test_every_literal_sample_is_a_suggest_hit_but_the_fixed_phrases(self):
+        import re
+        fixed = 0
+        for sentence in ledger_samples(1):
+            with self.subTest(sentence=sentence.strip()):
+                if any(re.search(p, sentence, re.I) for p in FIXED_PHRASES):
+                    fixed += 1
+                    self.assertEqual(suggest_texts(sentence), [])
+                else:
+                    self.assertTrue(suggest_texts(sentence))
+        self.assertEqual(fixed, 5)
 
-    def test_every_exception_is_documented(self):
-        """The loader drops comments, so this reads the raw text: each
-        entry with exceptions carries a comment naming the literal sense."""
-        with open(CORPUS_PATH, encoding="utf-8") as f:
-            raw = f.read()
-        block = raw[raw.index("  ledger_idiom:"):]
-        for e in self.category()["entries"]:
-            if not e.get("exceptions"):
-                continue
-            rule = e["pattern"]
-            with self.subTest(rule=rule):
-                body = block[block.index(rule):]
-                nxt = body.find("- pattern:", 1)
-                body = body if nxt == -1 else body[:nxt]
-                self.assertIn("exceptions:", body)
-                self.assertIn("#", body[body.index("exceptions:"):])
+    def test_no_density_hit_comes_from_these_entries(self):
+        text = "".join(ledger_samples(0) + ledger_samples(1))
+        with_sg = rm.scan_text(rm.strip_exempt(text), FULL, [], 25)
+        without = rm.scan_text(rm.strip_exempt(text), CORPUS, [], 25)
+        for key in ("error_hits", "warn_hits", "density_hits", "density_per_1000_words"):
+            self.assertEqual(with_sg[key], without[key], key)
+        self.assertGreater(with_sg["suggest_hits"], 0)
 
-    def raw_block(self):
-        with open(CORPUS_PATH, encoding="utf-8") as f:
-            raw = f.read()
-        return raw[raw.index("  ledger_idiom:"):]
-
-    def test_lands_is_marked_a_term_of_art(self):
-        """`lands` is a software term of art: its comment says so, and that
-        it flags at density only."""
-        block = self.raw_block()
-        body = block[block.index(r"'\b(lands|landed)\b'"):]
-        body = body[:body.find("- pattern:", 1)]
-        self.assertIn("term of art", body)
-        self.assertIn("density", body)
-
-    def test_the_category_cites_its_sources(self):
-        """The note's claim (no published catalogue lists the register; its
-        nearest kin are copula avoidance and excess style verbs) is cited."""
-        header = self.raw_block().split("    entries:")[0]
-        for url in ("https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing",
-                    "https://arxiv.org/abs/2406.07016",
-                    "research/sources/ledger-idiom.md"):
-            with self.subTest(url=url):
-                self.assertIn(url, header)
-        note = self.category()["note"]
-        self.assertIn("copula", note)
-        self.assertIn("style verbs", note)
-
-
-    def test_a_software_word_elsewhere_excuses_nothing(self):
-        """Review 1, F1 to F5, and review 2: each exception names its phrase."""
-        for rule, sentences in LEDGER_OVERMATCH.items():
-            for sentence in sentences:
-                with self.subTest(rule=rule, sentence=sentence.strip()):
-                    self.assertIn(rule, rules_hit(sentence))
+    def test_an_excused_phrase_excuses_no_other_hit(self):
+        """The refuter's five sentences: an exception excuses only its own span."""
+        for sentence, idiom in (
+                ("The hotfix is held for the release manager, who will be held to account for the slip.\n", "held for"),
+                ("The refactor paid off, and now every session pays for the whole context.\n", "pays"),
+                ("Nobody pays attention to who pays for the extra review.\n", "pays"),
+                ("Contractors get paid monthly, so the cleanup is paid by every session.\n", "paid"),
+                ("The clause reads as follows, and an empty file reads as a pass.\n", "reads as")):
+            with self.subTest(sentence=sentence.strip()):
+                self.assertEqual(suggest_texts(sentence), [idiom])
 
     def test_no_longer_held_by_counts_once(self):
-        """Review 1, F7: one phrase, one hit against the density budget."""
-        for sentence in ("The view is no longer held by most critics.\n",
-                         "The record is no longer held by the Soviet team.\n"):
-            with self.subTest(sentence=sentence.strip()):
-                hit = rules_hit(sentence)
-                self.assertIn(r'\bno longer held\b', hit)
-                self.assertNotIn(r'\bheld by\b', hit)
+        self.assertEqual(suggest_texts("The record is no longer held by the visiting team.\n"),
+                         ["no longer held"])
 
     def test_the_base_forms_stay_out(self):
-        """Review 1, O4: "owe" and "ride" stay out, as "pay" does: the noun
-        "a ride" and "owe you an apology" are ordinary English."""
-        ledger = {e["pattern"] for e in self.category()["entries"]}
-        for sentence in ("He gave his friend a ride home.\n",
-                         "I owe you an apology.\n",
-                         "We pay the overhead once.\n"):
+        """"owe", "ride" and "pay" stay out: "a ride home" and "owe you an
+        apology" are ordinary English."""
+        for sentence in ("He gave his friend a ride home.\n", "I owe you an apology.\n",
+                         "We pay the overhead once.\n", "The decoder reads as many bytes as it needs.\n"):
             with self.subTest(sentence=sentence.strip()):
-                self.assertEqual(rules_hit(sentence) & ledger, set())
+                self.assertEqual(suggest_texts(sentence), [])
 
 
 if __name__ == "__main__":

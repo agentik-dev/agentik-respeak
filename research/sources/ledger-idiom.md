@@ -2,7 +2,7 @@
 
 - Source: a measurement, not a publication; the published sources consulted are in section (d).
 - Done: 2026-12-01
-- Relevance to respeak: the evidence for the `ledger_idiom` category of `plugin/corpus/banned-phrases.yaml`. The project's owner asked for "no longer held", "held by", "held until", "pays for it" and "stays with the" as possibly overused; this note measures them and their kin, and gives the eleven entries the category ships.
+- Relevance to respeak: the evidence for the `ledger_idiom` category, shipped in 0.13.5 as density warns in `plugin/corpus/banned-phrases.yaml` and since 0.14.0 as reword suggestions in `plugin/corpus/suggestions.yaml` (section (e)). The project's owner asked for "no longer held", "held by", "held until", "pays for it" and "stays with the" as possibly overused; this note measures them and their kin, and gives the eleven entries the category ships.
 
 ## Method
 
@@ -74,3 +74,17 @@ All patterns are RE2-safe: no lookaround and no backreference. Each entry is `se
 - **Informal lists of Claude's tics** ("load-bearing", "earns its keep"): <https://arize.com/?p=32495> and <https://arxiv.org/abs/2604.19139> ("The Rise of Verbal Tics in Large Language Models"); anecdotal, apart from the arXiv paper.
 
 **Conclusion:** no published catalogue names this bookkeeping register (holding, owing, paying, riding, landing). Its relatives are catalogued: copula avoidance (Wikipedia), excess style verbs (Kobak), stock metaphor (informal Claude lists), and zombie nouns and abstract agents (Sword). The evidence for the entries is the measured overuse above, so `provenance: owner-preference` is the right mark.
+
+## (e) From a density warn to a reword suggestion (0.14.0)
+
+The eleven entries shipped as density warns behind long exception lists of nouns (locks, payees, events, custody, vehicles, aircraft). Their tests showed why a list cannot tell the senses apart. A list matched anywhere in the sentence excused idioms beside a literal word. Anchored to the phrase, it lost literal senses. A literal word in one clause still excused an idiom in the next. Telling the senses apart is reading.
+
+So the register became `severity: suggest` in `plugin/corpus/suggestions.yaml`: each hit is a question for the narrator (can a plain verb say it without losing the meaning, the subject or the precision?), listed by the scanner and never counted. A wrong hit now costs a question, not a false ban, so:
+
+- Every noun-list exception went. Only exceptions made of the hit's own words stay (`held to (ransom|account)`, `pa(ys|id) (attention|off)`, `(get|gets|got) paid`, `reads as follows`, `reads as (many|much|...)`), and each excuses only a hit whose span its match overlaps.
+- The five `held` entries merged into `\b(no longer held|held (by|for|to|until|back))\b`, so "no longer held by" counts once.
+- The forms stay those of 0.13.5: no base forms of pay, owe or ride.
+- A pattern joins when at least half its hits on agent text are the idiom. `carries` (about 50%) now meets that floor and joins; `holds` (2 in 22) does not.
+- Each entry's `keep:` names when the word stays (a lock, custody, an event, money paid to a person).
+
+The cost: the narrator reads the corpus whole on each call, so the category moving out of `banned-phrases.yaml` takes that file back to 0.13.4's bytes, and `suggestions.yaml` adds about 3 KB.
