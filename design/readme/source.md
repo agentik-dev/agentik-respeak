@@ -126,7 +126,7 @@ A confident wrong BLUF is worse than the raw transcript. `never_compress` and th
 
 ## Status
 
-Status: version `0.14.0`, rendered `2026-10-31`, `350` unittest cases and `6` bash suites.
+Status: version `0.14.0`, rendered `2026-10-31`, `351` unittest cases and `6` bash suites.
 
 | Surface | State |
 |---|---|
