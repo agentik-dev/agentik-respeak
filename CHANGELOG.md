@@ -4,7 +4,7 @@ Versions follow `.claude-plugin/plugin.json`. Dates are commit dates.
 
 ## 0.15.0 (2026-12-01)
 
-- Eleven `warn` phrases move to `corpus/suggestions.yaml` as `suggest` entries: from `copula_avoidance`, `serves as`, `stands as`, `functions as`, `operates as`, `represents a` and `refers to`; from `vague_association`, `in connection with`, `in association with` and `associated with`; from `hedging`, `arguably`, `somewhat` and `tend to`. Each has a plain sense that is often right, and its `keep:` names it.
+- Twelve `warn` phrases, in eleven entries, move to `corpus/suggestions.yaml` as `suggest` entries: from `copula_avoidance`, `serves as`, `stands as`, `functions as`, `operates as`, `represents a` and `refers to`; from `vague_association`, `in connection with`, `in association with` and `associated with`; from `hedging`, `arguably`, `somewhat` and `tend to`. Each has a plain sense that is often right, and its `keep:` names it.
 - For adopters at `--fail-on warn` or `gate.fail_on: warn`: these phrases no longer fail a check. They show in the suggestion list and count toward no budget, no density figure and no baseline. Every other `warn` entry still fails there.
 - `hedging` keeps `essentially`, `generally speaking` and `to some extent` at `warn`, in a pattern without `arguably`. A `gate.allow` regex written against the old pattern needs the new one.
 - The narrator's *Subject* test: a reword names only an actor the source names. "The hotfix is held for the release manager" becomes "the hotfix waits for the release manager", or keeps the word. It never makes the release manager the one who holds the hotfix.
