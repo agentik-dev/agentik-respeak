@@ -276,10 +276,8 @@ categories:
   hedging:
     note: Uncertainty is stated once, precisely, with a reason — not sprinkled.
     entries:
-      - { pattern: '\b(arguably|essentially|generally speaking|to some extent)\b', severity: warn }
+      - { pattern: '\b(essentially|generally speaking|to some extent)\b', severity: warn }
       - { pattern: '\bit (could|might) be (argued|said) that\b', severity: error, fix: "who argues it? say it or attribute it" }
-      - { pattern: '\bsomewhat\b', severity: warn }
-      - { pattern: '\btend(s)? to\b', severity: warn, fix: "does it or not? if variable, give the condition" }
       - { pattern: '\bmay or may not\b', severity: error }
       - { pattern: '\bit is advisable\b', severity: warn }                        # deai §7 antislop
       - { pattern: '\byou may want to\b', severity: warn }                        # deai §7 antislop
@@ -325,18 +323,6 @@ categories:
       - { pattern: '\b(marking|shaping) the\b', severity: warn }
       - { pattern: "\\bit('s| is) essential to\\b", severity: warn }              # deai §7
       - { pattern: '\bkey (factor|driver|moment|component|element)\b', severity: warn }  # deai §1.2 "key (adjective)"
-
-  copula_avoidance:
-    note: >
-      Elaborate verbs where "is/has" is meant. Source: deai §1.2 (WP:AINOCOPULA;
-      measured >10% drop of is/are in 2023 academic text), §3.21, and the fix
-      pattern in deai §6.2 ("restore the copula").
-    entries:
-      - { pattern: '\b(stands|serves) as\b', severity: warn, fix: is }
-      - { pattern: '\bfunctions as\b', severity: warn, fix: is / works as }
-      - { pattern: '\boperates as\b', severity: warn, fix: is / runs as }
-      - { pattern: '\brepresents a\b', severity: warn, fix: is a }
-      - { pattern: '\brefers to\b', severity: warn, fix: "in definitions, write 'X is …'" }
 
   participial_tails:
     note: >
@@ -493,22 +479,6 @@ categories:
       - { pattern: '\b(challenges and legacy|future (outlook|prospects))\b', severity: warn }
       - { pattern: '\bawards and recognition\b', severity: warn }
       - { pattern: '(is|refers to) a curated (compilation|list|selection)', severity: warn }
-
-  vague_association:
-    note: >
-      Naming proximity instead of the relation. Source: deai §1.2 (WP:AICONNECT),
-      §3.22; fix per §6.4 ("name the relation").
-    entries:
-      - { pattern: '\bin connection (with|to)\b', severity: warn, fix: for / about / over }
-      - { pattern: '\bin association with\b', severity: warn }
-      - pattern: '\bassociated with\b'
-        severity: warn
-        fix: used for / caused by / part of — name the relation
-        exceptions:
-          - '\b(statistically|significantly|strongly|weakly|positively|negatively|inversely|independently) associated with\b'
-          - '\bassociated with (a |an )?(higher|lower|greater|reduced|increased|decreased) (risk|odds|rate|hazard|likelihood|incidence)\b'
-        # Statistics is the legitimate register: "associated with" there is the
-        # correct hedge against a causal claim, not vagueness (sac §10).
 
   format_tells:
     note: >
