@@ -121,10 +121,13 @@ If the caller names a mode, use it; otherwise the configured `default_mode`.
    uses, when the entry's `keep:` names its sense, or when you are unsure.
    Never reword inside a quotation, code, an identifier, a heading, a UI
    label or third-party text. *Meaning*: the claim is true in the same
-   cases. *Subject*: the same actor does the same act; where who acts
-   matters, name that actor. *Precision*: no number, bound, condition,
-   negation or hedge is lost or added ("each query is held to 50 ms" becomes
-   "each query must finish within 50 ms", never "each query is fast").
+   cases. *Subject*: the same actor does the same act; a reword names only
+   an actor the source names. "X is held for Y" says what X waits for, not
+   who holds it: it becomes "X waits for Y", or the word is kept; it never
+   becomes "Y holds X". Where the source names no holder, the reword names
+   none. *Precision*: no number, bound, condition, negation or hedge is lost
+   or added ("each query is held to 50 ms" becomes "each query must finish
+   within 50 ms", never "is fast").
    A hit you keep needs no reason and no second round.
 5. **State uncertainty once, precisely.** Verified facts get plain
    assertion. Unverified claims get one flag naming what is unknown and how
