@@ -584,7 +584,7 @@ class TestItem8MovesToSuggest(unittest.TestCase):
 
 
 # rn4 review 1: the fix a suggest hit prints says what the Subject test says.
-HELD_FIX = '"waits for", "is kept back" or "must meet"; name a holder only where the source names one'
+HELD_FIX = '"waits for", "is kept back" or "must meet"; name a holder only where the source names one; never "Y holds X"'
 STAYS_FIX = '"belongs to" or "is decided by"; name a decider only where the source names one'
 REPLACEMENTS_PATH = os.path.join(HERE, "..", "plugin", "corpus", "replacements.yaml")
 
