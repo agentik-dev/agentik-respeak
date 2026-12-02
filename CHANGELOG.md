@@ -2,6 +2,15 @@
 
 Versions follow `.claude-plugin/plugin.json`. Dates are commit dates.
 
+## 0.15.0 (2026-12-01)
+
+- Twelve `warn` phrases, in eleven entries, move to `corpus/suggestions.yaml` as `suggest` entries: from `copula_avoidance`, `serves as`, `stands as`, `functions as`, `operates as`, `represents a` and `refers to`; from `vague_association`, `in connection with`, `in association with` and `associated with`; from `hedging`, `arguably`, `somewhat` and `tend to`. Each has a plain sense that is often right, and its `keep:` names it.
+- For adopters at `--fail-on warn` or `gate.fail_on: warn`: these phrases no longer fail a check. They show in the suggestion list and count toward no budget, no density figure and no baseline. Every other `warn` entry still fails there.
+- `hedging` keeps `essentially`, `generally speaking` and `to some extent` at `warn`, in a pattern without `arguably`. A `gate.allow` regex written against the old pattern needs the new one.
+- The narrator's *Subject* test: a reword names only an actor the source names. "The hotfix is held for the release manager" becomes "the hotfix waits for the release manager", or keeps the word. It never makes the release manager the one who holds the hotfix.
+- `corpus/replacements.yaml` drops its pairs for seven of the moved phrases: `serves as`, `stands as`, `functions as`, `represents a`, `refers to`, `associated with` and `in connection with`. The narrator applied them before it asked the question, so a `keep:` never acted. `associated with`'s fix now reads `used for / part of`, never a cause.
+- The `held` fix names a holder, and the `stays with` fix a decider, only where the source names one. `belongs to` leaves the `held` fix.
+
 ## 0.14.0 (2026-12-01)
 
 - A third severity, `suggest`, beside `error` and `warn`. A suggest hit is a question for the narrator, never a ban: can a plain verb say this without losing the meaning, the subject or the precision? The narrator rewords only when all three survive, and keeps the word when unsure.
