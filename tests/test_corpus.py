@@ -583,6 +583,42 @@ class TestItem8MovesToSuggest(unittest.TestCase):
                 self.assertIn(rule, {h["rule"] for h in d["detail"]["warn"]})
 
 
+# rn4 review 1: the fix a suggest hit prints says what the Subject test says.
+HELD_FIX = '"waits for", "is kept back" or "must meet"; name a holder only where the source names one'
+STAYS_FIX = '"belongs to" or "is decided by"; name a decider only where the source names one'
+REPLACEMENTS_PATH = os.path.join(HERE, "..", "plugin", "corpus", "replacements.yaml")
+
+
+class TestSuggestFixesMatchTheSubjectTest(unittest.TestCase):
+    """A suggest entry's fix names no holder or decider its source lacks, and no
+    replacement rewrites a suggest phrase before the narrator asks its question."""
+
+    def test_the_held_fix_names_a_holder_only_where_the_source_does(self):
+        doc = write_tmp("The hotfix is held for the release manager.\n"
+                        "The rollback stays with the on-call lead until the incident closes.\n")
+        self.addCleanup(os.unlink, doc)
+        r = run_measure([doc, "--corpus", CORPUS_PATH])
+        lines = [l for l in r.stdout.splitlines() if l.startswith("  [ledger_idiom]")]
+        self.assertEqual(len(lines), 2, r.stdout)
+        self.assertTrue(lines[0].endswith('release manager." -> ' + HELD_FIX), lines[0])
+        self.assertTrue(lines[1].endswith('incident closes." -> ' + STAYS_FIX), lines[1])
+        self.assertNotIn("name who keeps it", r.stdout)
+        self.assertNotIn("name who decides", r.stdout)
+
+    def test_no_replacement_rewrites_a_suggest_phrase(self):
+        import re
+        froms = [str(p["from"]) for p in rm.load_yaml(REPLACEMENTS_PATH)["replacements"]]
+        for c in SUGGEST["categories"].values():
+            for e in c["entries"]:
+                flags = 0 if e.get("case_sensitive") else re.IGNORECASE
+                with self.subTest(rule=e["pattern"]):
+                    self.assertEqual([f for f in froms if re.search(e["pattern"], f, flags)], [])
+
+    def test_associated_with_never_maps_to_a_cause(self):
+        e = {e["pattern"]: e for e in SUGGEST["categories"]["vague_association"]["entries"]}
+        self.assertNotIn("caused", e[r'\bassociated with\b']["fix"])
+
+
 class TestNarratorReadsSuggestions(unittest.TestCase):
     """design/41 rn3: the narrator asks the question and reads the file; the
     description's corpus figure is within 2 KB of what it reads."""
