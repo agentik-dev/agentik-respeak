@@ -50,18 +50,14 @@ replacements:
   # --- v1 additions ---
 
   # Copula restoration (deai §1.2 WP:AINOCOPULA; fix pattern deai §6.2:
-  # "serves as the exhibition arm" -> "is the exhibition space")
-  - { from: serves as, to: is }
-  - { from: stands as, to: is }
-  - { from: functions as, to: is / works as }
-  - { from: represents a, to: is a }
-  - { from: refers to, to: is, note: definitions only }
+  # "serves as the exhibition arm" -> "is the exhibition space"). Serves as,
+  # stands as, functions as, represents a and refers to are suggest entries in
+  # suggestions.yaml (design/41 §2 item 8): a question, never a substitution.
   - { from: boasts, to: has }                       # deai §6.2 verbatim ("boasts 8 tracks" -> "has 8 tracks"); also an error-level ban in ai_cliches
   - { from: maintains a, to: has a, note: when "has" is meant }   # deai §1.2
 
-  # Relation naming (deai §1.2 WP:AICONNECT; deai §6.4)
-  - { from: associated with, to: used for / caused by / part of, note: name the relation }
-  - { from: in connection with, to: for / about / over }
+  # Relation naming (deai §1.2 WP:AICONNECT; deai §6.4): associated with and
+  # in connection with are suggest entries in suggestions.yaml (item 8).
 
   # AI-vocab -> plain verb (deai §1.2 WP:AIVOCAB; deai §2.1 Kobak style list)
   - { from: showcases, to: shows }
