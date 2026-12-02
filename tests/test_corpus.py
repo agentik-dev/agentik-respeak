@@ -503,6 +503,86 @@ class TestLedgerIdiomSuggestions(unittest.TestCase):
                 self.assertEqual(suggest_texts(sentence), [])
 
 
+# design/41 §2 item 8 (rn4): the warn entries whose notes concede a plain
+# sense move to suggestions.yaml, keyed by category, then rule.
+MOVED = {
+    "copula_avoidance": {r'\b(stands|serves) as\b', r'\bfunctions as\b', r'\boperates as\b',
+                         r'\brepresents a\b', r'\brefers to\b'},
+    "vague_association": {r'\bin connection (with|to)\b', r'\bin association with\b',
+                          r'\bassociated with\b'},
+    "hedging": {r'\barguably\b', r'\bsomewhat\b', r'\btend(s)? to\b'},
+}
+# One sentence per moved phrase: six, three and three.
+MOVED_SAMPLES = [
+    "The gateway serves as the entry point.\n", "The tag stands as the release marker.\n",
+    "The cache functions as a buffer.\n", "The daemon operates as a proxy.\n",
+    "The flag represents a choice.\n", "The term refers to the second stage.\n",
+    "The ticket was filed in connection with the outage.\n",
+    "The patch was written in association with the vendor.\n",
+    "The delay is associated with the migration.\n",
+    "This is arguably the cleaner fix.\n", "The build is somewhat slower.\n",
+    "The tests tend to time out.\n",
+]
+# What stays warn: hedging's other words, split from arguably's old pattern.
+STAYS_WARN = {r'\b(essentially|generally speaking|to some extent)\b': "It is essentially done.\n",
+              r'\byou may want to\b': "Then you may want to rerun it.\n"}
+
+
+class TestItem8MovesToSuggest(unittest.TestCase):
+    """copula_avoidance, vague_association and three of hedging's words are a
+    question in suggestions.yaml, never counted; the rest stay warn."""
+
+    def scan(self, text, corpus=FULL):
+        return rm.scan_text(rm.strip_exempt(text), corpus, [], 25)
+
+    def measure(self, text, *flags):
+        doc = write_tmp(text)
+        self.addCleanup(os.unlink, doc)
+        return run_measure([doc, "--corpus", CORPUS_PATH, "--json"] + list(flags))
+
+    def test_suggestions_holds_each_moved_entry_with_a_keep(self):
+        cats = SUGGEST["categories"]
+        for cat, rules in MOVED.items():
+            with self.subTest(category=cat):
+                self.assertIn(cat, cats)
+                entries = {e["pattern"]: e for e in cats[cat]["entries"]}
+                self.assertEqual(set(entries), rules)
+                for e in entries.values():
+                    self.assertEqual(e["severity"], "suggest")
+                    self.assertTrue(e.get("fix"))
+                    self.assertTrue(0 < len(e.get("keep") or "") <= 120)
+
+    def test_banned_phrases_holds_none_of_them(self):
+        moved = set().union(*MOVED.values())
+        rules = {e.get("pattern") for c in CORPUS["categories"].values() for e in c["entries"]}
+        self.assertEqual(rules & moved, set())
+        self.assertNotIn(r'\b(arguably|essentially|generally speaking|to some extent)\b', rules)
+
+    def test_each_moved_phrase_is_a_suggest_hit_never_counted(self):
+        for sentence in MOVED_SAMPLES:
+            with self.subTest(sentence=sentence.strip()):
+                r = self.scan(sentence)
+                self.assertEqual((r["error_hits"], r["warn_hits"], r["density_hits"]), (0, 0, 0))
+                rules = {h["rule"] for h in r["detail"]["suggest"]}
+                self.assertTrue(rules & set().union(*MOVED.values()), rules)
+
+    def test_a_moved_hit_trips_no_budget_and_no_fail_on_warn(self):
+        r = self.measure("".join(MOVED_SAMPLES), "--fail-on", "warn")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        d = json.loads(r.stdout)[0]
+        self.assertEqual(d["suggest_hits"], len(MOVED_SAMPLES))
+        self.assertEqual(d["density_per_1000_words"], 0)
+        self.assertEqual(d["budget_failures"], 0)
+
+    def test_an_entry_that_stays_warn_still_fails_at_fail_on_warn(self):
+        for rule, sentence in STAYS_WARN.items():
+            with self.subTest(rule=rule):
+                r = self.measure(sentence, "--fail-on", "warn")
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+                d = json.loads(r.stdout)[0]
+                self.assertIn(rule, {h["rule"] for h in d["detail"]["warn"]})
+
+
 class TestNarratorReadsSuggestions(unittest.TestCase):
     """design/41 rn3: the narrator asks the question and reads the file; the
     description's corpus figure is within 2 KB of what it reads."""
@@ -518,6 +598,22 @@ class TestNarratorReadsSuggestions(unittest.TestCase):
         self.assertIn("can a plain verb say this without losing the meaning, "
                       "the subject or the precision?", agent)
         self.assertIn("suggestions.yaml", agent)
+
+    def test_the_subject_test_names_no_actor_the_source_lacks(self):
+        """rn4 R1: "the hotfix is held for the release manager" became "the
+        release manager keeps the hotfix back" on 0.14.0."""
+        agent = " ".join(self.read("agents/respeak.md").split())
+        self.assertIn("a reword names only an actor the source names", agent)
+        self.assertIn('"X is held for Y" says what X waits for, not who holds it: '
+                      'it becomes "X waits for Y", or the word is kept; it never becomes '
+                      '"Y holds X". Where the source names no holder, the reword names none.',
+                      agent)
+        self.assertNotIn("where who acts matters, name that actor", agent)
+
+    def test_step_4_stays_within_200_bytes_of_main(self):
+        agent = self.read("agents/respeak.md")
+        step = agent[agent.index("4. **Apply the gates**"):agent.index("5. **State uncertainty")]
+        self.assertLessEqual(abs(len(step.encode("utf-8")) - 998), 200)   # 998 B at 0.14.0
 
     def test_the_skill_reads_the_file_where_it_renders_itself(self):
         self.assertIn("`corpus/suggestions.yaml`", self.read("skills/respeak/SKILL.md"))
