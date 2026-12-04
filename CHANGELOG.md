@@ -2,6 +2,10 @@
 
 Versions follow `.claude-plugin/plugin.json`. Dates are commit dates.
 
+## 0.15.1 (2026-12-03)
+
+- The plugin's description, the text `/plugin` shows, now matches the agentik marketplace's: "Explains agent work in plain language: a translator agent and one skill write it up simply (ELI5), bottom line first (BLUF) or in technical detail."
+
 ## 0.15.0 (2026-12-01)
 
 - Twelve `warn` phrases, in eleven entries, move to `corpus/suggestions.yaml` as `suggest` entries: from `copula_avoidance`, `serves as`, `stands as`, `functions as`, `operates as`, `represents a` and `refers to`; from `vague_association`, `in connection with`, `in association with` and `associated with`; from `hedging`, `arguably`, `somewhat` and `tend to`. Each has a plain sense that is often right, and its `keep:` names it.
